@@ -133,6 +133,7 @@ function App(props) {
 
     return (
         <>
+            {/* PARENT  DIV IS CALLED .main */}
             <audio ref={audioRef} src={maintrack} loop />
             {Filter}
             {
@@ -149,8 +150,8 @@ function App(props) {
                 <div className='sidebar'>
                     <Spiel />
                 </div>
+                <div className="divider"></div>
                 <div className="center">
-                    <div className="divider"></div>
                     <Board />
                 </div>
             </div>

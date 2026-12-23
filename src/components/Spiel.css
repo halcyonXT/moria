@@ -25,6 +25,7 @@
     overflow-y: auto;
     position: relative;
     opacity: 0.9;
+    gap: calc(5 * var(--au));
     animation: spielLoop 10s linear 0s infinite normal;
 }
 
@@ -102,9 +103,9 @@
 
 .top-actions {
     border-style: solid;
-    border-width: calc(var(--au) * 10);
+    border-width: calc(var(--au) * 9);
     border-image-source: url('../assets/button-border.png');
-    border-image-slice: 10;
+    border-image-slice: 200;
     background: black;
     font-size: calc(18 * var(--au));
     color: #CCC;

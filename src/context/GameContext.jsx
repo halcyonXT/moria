@@ -4,6 +4,7 @@ import SUNDER from '../assets/sunder.mp3'
 import SUNDER_GIF from '../assets/sundernew.gif'
 import SACRIFICE from "../assets/sacrifice.mp3"
 import SACRIFICE_GIF from "../assets/sacrifice.gif"
+import Animations from './Animations';
 
 // 1. Create the context
 const GameContext = createContext(null);
@@ -20,7 +21,7 @@ const DRAWN_DEFAULT = {
 
 const getUID = () => Math.random().toString(36).slice(2);
 
-const boardSize = 8;
+const boardSize = 9;
 const isOutOfRange = (n) => !((n > 0) && (n <= (boardSize * boardSize)));
 const TURN_DEFAULT = {
     drawMax: 9999,
@@ -120,51 +121,17 @@ export function GameProvider({ children }) {
 
     const sacrifice = () => {
         if (karma < BLOOD_KARMA_IMPACT) return;
-        //if (disableInteraction) return;
         if (selected.id === "none") return;
         if (!selected.index) return;
-        let subject = document.querySelector(`#tile-${selected.index}`);
-        let doc = document.querySelector('.main');
-        if (!subject) return;
-        let index = selected.index;
-        const img = document.createElement('img')
-        img.src = `${SACRIFICE_GIF}?t=${Date.now()}`;
-        img.className = 'sacrifice';
-        subject.prepend(img);
-        let wrapper = subject.querySelector('.card-wrapper');
-        let anim2 = subject.animate([
-            {border: "var(--au) solid transparent"},
-            {border: "var(--au) solid transparent"},
-        ], {
-            duration: 1,
-            fill: 'forwards'
-        })
-        let anim1 = wrapper.animate([
-            {opacity: 1},
-            {opacity: 0}
-        ], {
-            duration: 500,
-            easing: "ease-out",
-            fill: 'forwards'
-        });
-        doc.animate([
-            { transform: 'translate(0, 0)' },
-            { transform: 'translate(-6px, 3px)' },
-            { transform: 'translate(5px, -4px)' },
-            { transform: 'translate(-4px, 4px)' },
-            { transform: 'translate(3px, -3px)' },
-            { transform: 'translate(-2px, 2px)' },
-            { transform: 'translate(0, 0)' }
-        ], {
-            duration: 350,
-            delay: 750,
-            easing: 'ease-out'
-        })
+        const index = selected.index;
+        
+        const endAnim = Animations.sacrifice.begin(selected);
+        
         const playSacrificeSfx = () => {
             const sfx = new Audio(SACRIFICE)
             sfx.play()
             sfx.addEventListener('ended', () => {
-                _finishSacrifice(index, [anim1, anim2]);
+                endAnim();
                 sfx.remove?.();
             })
         };
@@ -181,23 +148,6 @@ export function GameProvider({ children }) {
             delete outp[index];
             return outp;
         });
-
-        let realElement = document.querySelector(`#tile-${index}`);
-        realElement.children[0].remove();
-        let a = realElement.animate([
-            {filter: "grayscale(0) blur(40px) sepia(1) saturate(10) hue-rotate(180deg)", opacity: 0, transform: "scale(1.65) rotate(5deg)"},
-            {filter: "grayscale(0) blur(0px) sepia(0) saturate(1) hue-rotate(0deg)", opacity: 1, transform: "scale(1) rotate(0deg)"}
-        ], {
-            duration: 500
-        })
-
-        a.finished.then(() => {
-            a.cancel();
-        });
-
-        for (let anim of anims) {
-            anim?.cancel();
-        }
 
         enableInteraction(index);
     }
@@ -335,59 +285,41 @@ export function GameProvider({ children }) {
 
     }
 
-    const setAvailableForMovement = (card) => {
-        let ind = card.index;
-        let range = card.stats.range;
-        let available = {};
-        let operations = [
-            [boardSize, -1],
-            [0, -1],
-            [-boardSize, -1],
-            [-boardSize, 0],
-            [boardSize, 0],
-            [-boardSize, 1],
-            [0, 1],
-            [boardSize, 1],
-        ];
-        let diags = [0, 2, 7, 5]; // indexes of operations from operations arary that are diagonals
-        let left = [1, 9, 17, 25, 33, 41, 49, 57];
-        let right = [8, 16, 24, 32, 40, 48, 56, 64];
-        let criticalPoints = [
-            ...left,
-            ...right
-        ]
-        let ops = [];
-        let isStandingCritically = false;
-        for (let i = 0; i < operations.length; i++) ops.push((Number(operations[i][0]) + Number(operations[i][1])));
-        if (criticalPoints.includes(ind)) {
-            isStandingCritically = true;
-            if (left.includes(ind)) {
-                ops.shift();
-                ops.shift();
-                ops.shift();
-                diags = [4, 2];
-            } else {
-                ops.pop();
-                ops.pop();
-                ops.pop();
-                diags = [0, 2];
-            }
+    // outside the component
+const DIRECTIONS = [
+    [-1, -1], [-1, 0], [-1, 1],
+    [ 0, -1],          [ 0, 1],
+    [ 1, -1], [ 1, 0], [ 1, 1],
+];
+
+// inside the component
+const setAvailableForMovement = ({ index, stats: { range } }) => {
+    const available = {};
+
+    // board indexes start at 1
+    const startRow = Math.floor((index - 1) / boardSize);
+    const startCol = (index - 1) % boardSize;
+
+    for (const [rowStep, colStep] of DIRECTIONS) {
+        const isDiagonal = rowStep !== 0 && colStep !== 0;
+        // diagonals reach 1 less, but never below 1
+        const reach = isDiagonal && range > 1 ? range - 1 : range;
+
+        for (let step = 1; step <= reach; step++) {
+            const row = startRow + rowStep * step;
+            const col = startCol + colStep * step;
+            const isOnBoard = row >= 0 && row < boardSize && col >= 0 && col < boardSize;
+            if (!isOnBoard) break;
+
+            const target = row * boardSize + col + 1;
+            if (board[target]) break; // blocked by another card
+
+            available[target] = true;
         }
-        for (let i = 0, care = false; i < ops.length; i++) {
-            care = diags.includes(i);
-            let current = ind;
-            let hasReachedCriticalPoint = false;
-            for (let j = 0; j < (range - ((care && (range > 1)) ? 1 : 0)); j++) { // - 0 used to be - care
-                current += ops[i];
-                if (isOutOfRange(current)) break;
-                if (!isStandingCritically && criticalPoints.includes(current)) hasReachedCriticalPoint = true;
-                if (board[current]) break;
-                available[current] = true;
-                if (hasReachedCriticalPoint) break;
-            }
-        }
-        setBoardAvailable(available);
     }
+
+    setBoardAvailable(available);
+};
 
     const setAvailableForPlacement = (card) => {
         let selected = card;
@@ -488,6 +420,9 @@ export function GameProvider({ children }) {
             key: key,
             stats: {...CARDS[key]}
         };
+        drawn.stats.maxBlood = drawn.stats.blood;
+        drawn.stats.maxSoul = drawn.stats.soul;
+        drawn.stats.maxDefense = drawn.stats.defense;
         setTurn(prev => {
             let outp = {...prev};
             outp.drawn++;

@@ -10,6 +10,7 @@
 }
 
 .tile {
+    --grid-l: 14;
     box-sizing: border-box;
     /*border: calc(var(--au) * 2) solid var(--inactive);*/
     aspect-ratio: 1 / 1 !important;
@@ -19,27 +20,43 @@
     transition-duration: 125ms;
     transition-timing-function: ease-out;
     border-style: solid;
-    border-width: calc(var(--au) * 7);
-    border-image-source: url('../assets/thinborder.png');
+    border-width: calc(var(--au) * 8);
+    border-image-source: url('../assets/tileborder-openbottom.png');
     border-image-slice: 55; /* 93 is the old one */
     border-color: transparent !important;
     outline: none !important;
     position: relative;
     cursor: pointer;
-    background-color: black;
+    background-color: transparent;
+    background-image: linear-gradient(to bottom, transparent, black, black, black, black, black, transparent);
     animation: bordert 2s linear 0s infinite normal;
+    background-image:
+  repeating-linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc(var(--au) * 10 - 1px),
+    rgb(var(--grid-l), var(--grid-l), var(--grid-l)) calc(var(--au) * 10 - 1px),
+    rgb(var(--grid-l), var(--grid-l), var(--grid-l)) calc(var(--au) * 10)
+  ),
+  repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(var(--au) * 10 - 1px),
+    rgb(var(--grid-l), var(--grid-l), var(--grid-l)) calc(var(--au) * 10 - 1px),
+    rgb(var(--grid-l), var(--grid-l), var(--grid-l)) calc(var(--au) * 10)
+  );
     outline-width: 0px !important;
 }
 
 @keyframes bordert {
     0% {
-        border-image-slice: 55;
+        border-image-slice: 48;
     }
     50% {
-        border-image-slice: 60;
+        border-image-slice: 51;
     }
     100% {
-        border-image-slice: 55;
+        border-image-slice: 48;
     }
 }
 
@@ -62,12 +79,31 @@
 }
 
 .tile.selected {
-    transform: scale(1.15) rotateZ(1.5deg);
+    z-index: 999999999999 !important;
+    transform: scale(1.1);
+    animation: shiver 2000ms linear 0s infinite normal;
+    border-image-source: url('../assets/tileborder-triple.png') !important;
 }
+
+/* .tile.selected > .card-wrapper > .card-mid {
+    color: white !important;
+} */
 
 .tile.animate.selected {
     animation: none;
-    transform: scale(1.15) rotateZ(1.5deg);
+    transform: scale(1.1);
+}
+
+@keyframes shiver {
+    0% {
+        transform: scale(1.1);
+    }
+    50% {
+        transform: scale(1.05)
+    }
+    99% {
+        transform: scale(1.1);
+    }
 }
 
 .tile.animate {
@@ -103,12 +139,14 @@
 .card-top {
     position: absolute;
     width: 100%;
-    height: 77%;
-    top: 13%;
+    height: 74.5%;
+    top: 5%;
     box-sizing: border-box;
     padding: var(--au);
     display: flex;
     justify-content: center;
+    margin-left: 18.2%;
+    mix-blend-mode: screen !important;
 }
 
 .card-top-inner {
@@ -117,24 +155,102 @@
     object-fit: contain;
 }
 
+.card-karma-wrapper {
+    --displacement: 30%;
+    position: absolute;
+    left: calc(0% - calc(var(--displacement) / 2));
+    bottom: 50.5%;
+    width: calc(100% + var(--displacement));
+    height: 15%;
+    display: flex;
+    justify-content: space-between;
+    transform: translateY(50%);
+    pointer-events: none;
+}
+
+.card-karma {
+    height: 100%;
+    aspect-ratio: 1 / 1 !important;
+    background-repeat: no-repeat;
+    background-size: contain;
+}
+
+.card-curses {
+    background-image: url("../assets/tile-slotblessing.png");
+}
+
+.card-blessings {
+    background-image: url("../assets/tile-slotcurse.png");
+}
+
+.card-bars {
+    position: absolute;
+    left: 7%;
+    top: 6%;
+    width: 29%;
+    height: 72%;
+    max-height: 72%;
+    display: flex;
+    justify-content: space-between;
+    background: url("../assets/tile-statsslot.png");
+    background-repeat: no-repeat;
+    background-size: cover;
+}
+
+.card-bars > .bars > .bar {
+    background: white;
+    width: 100%;
+    max-height: 10.5%;
+    
+}
+
+.card-bars > .soul > .bar {
+    background: linear-gradient(to bottom, magenta 0%, magenta 50%, rgb(0,0,0,0.39) 50%);
+}
+
+.card-bars > .blood > .bar {
+    background: linear-gradient(to bottom, red 0%, red 50%,  rgb(0,0,0,0.39) 50%);
+}
+
+.card-bars > .defense > .bar {
+    background: linear-gradient(to bottom, rgb(32, 128, 255) 0%, rgb(32, 128, 255) 50%, rgb(0,0,0,0.39) 50%);
+}
+
+.card-bars > .attack > .bar {
+    background: linear-gradient(to bottom, rgb(255, 147, 32) 0%, rgb(255, 147, 32) 50%, rgb(0,0,0,0.39) 50%);
+}
+
+.card-bars > .bars {
+    width: 22%;
+    min-width: calc(var(--au) * 2);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    /* gap: calc(2 * var(--au)); */
+}
+
 .card-mid {
     --negau: calc(calc(0 - var(--au)) * 2);
     position: absolute;
-    top: var(--au);
+    top: -6.25%;
     box-sizing: border-box;
-    font-size: calc(var(--au) * 7.5);
-    color: white;
+    font-size: calc(var(--au) * 7.6);
+    color: black;
     width: 100%;
     height: 17.5%;
     text-align: center;
+    line-height: 0;
+    /*
     text-shadow: 0 0 calc(var(--au) * 3) black,
     0 0 calc(var(--au) * 3) black,
     0 0 calc(var(--au) * 3) black;
+    */
     white-space: nowrap;
     overflow: visible;
 }
 
-.card-bot {
+.card-bot, .card-stats {
     text-shadow: 0 0 calc(var(--au) * 3) black;
     position:absolute;
     bottom: calc(var(--au) * 6);
@@ -144,7 +260,7 @@
     height: 17%;
     display: flex;
     color: red;
-    justify-content: space-between;
+    justify-content: space-evenly;
     font-size: calc(var(--au) * 10);
 
     .attack {
@@ -184,7 +300,7 @@
         color: white;
     }
 }
-.card-bot-bot {
+.card-bot-bot, .card-stats {
     position:absolute;
     bottom: calc(var(--au) * 2);
     box-sizing: border-box;
@@ -194,7 +310,7 @@
     display: flex;
     color: rgb(255, 129, 137);
     justify-content: center;
-    font-size: calc(var(--au) * 10);
+    font-size: calc(var(--au) * 9);
     width: max-content;
     left: 0;
     bottom: calc(-.32dvw + -.32dvh);
@@ -216,3 +332,103 @@
     right: 0;
     color: rgb(129, 255, 211);
 }
+
+.card-stats {
+    --col: red;
+    outline-width: 0 !important;
+    margin: 0;
+    padding: 0;
+    width: 105%;
+    left: -2.5%;
+    display: flex;
+    flex-direction: row;
+    justify-content: space-evenly;
+    /* text-shadow: 0px 0px calc(var(--au) * 2) red, 0px 0px calc(var(--au) * 2) red, 0px 0px calc(var(--au) * 2) red, 0px 0px calc(var(--au) * 2) red, 0px 0px calc(var(--au) * 2) red, 0px 0px calc(var(--au) * 2) red;  */
+    text-shadow: none !important;
+    color: black;
+    font-weight: bolder;
+    top: 92%;
+    /* background: linear-gradient(to bottom, transparent, transparent, transparent, white, transparent, rgb(180, 180, 180), transparent, white, transparent); */
+    /* background: linear-gradient(to bottom, transparent 0px, transparent calc(50% - calc(2 * var(--au))), white calc(50% - calc(1.99 * var(--au))), white calc(50% + calc(2 * var(--au))), transparent calc(50% + calc(2 * var(--au)))); */
+}
+
+.card-stats > .horizontal {
+    height: calc(4 * var(--au));
+    width: 100%;
+    position: absolute;
+    z-index: 0;
+    background: linear-gradient(to right, red, magenta, gray, rgb(255, 164, 8), rgb(8, 115, 255));
+    top: calc(6 * var(--au));
+}
+
+.card-stats > .stat {
+    --size: 15%;
+    --sizeh: 80%;
+    background-color: white;
+    min-width: var(--size) !important;
+    width: max-content !important;
+    height: var(--sizeh) !important;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: black !important;
+    border-top: calc(var(--au) * 2.5) solid red !important;
+    box-sizing: content-box;
+    padding-top: calc(var(--au) * 1.85);
+    margin-top: calc(var(--au) * 3);
+    z-index: 5;
+    position: relative;
+}
+
+.card-stats > .stat > .icon {
+    position: absolute;
+    width: 100%;
+    aspect-ratio: 1 / 1 !important;
+    top: -100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background-repeat: no-repeat;
+    background-size: contain;
+    opacity: 0.5;
+}
+
+.card-stats > .attack > .icon {
+    background-image: url("../assets/tile-statattack.png")
+}
+.card-stats > .soul > .icon {
+    background-image: url("../assets/tile-statsoul.png")
+}
+.card-stats > .range > .icon {
+    background-image: url("../assets/tile-statrange.png")
+}
+.card-stats > .blood > .icon {
+    background-image: url("../assets/tile-statblood.png")
+}
+.card-stats > .defend > .icon {
+    background-image: url("../assets/tile-statdefense.png")
+}
+
+.card-stats > .soul {
+    border-color: magenta !important;
+    margin-top: calc(var(--au) * 6);
+}
+
+.card-stats > .range {
+    border-color: rgb(135, 135, 135) !important;
+    margin-top: calc(var(--au) * 8);
+}
+
+.card-stats > .attack {
+    border-color: rgb(255, 164, 8) !important;
+    margin-top: calc(var(--au) * 6);
+}
+
+
+.card-stats > .defend {
+    border-color: rgb(8, 115, 255) !important;
+}
+
+
+
+
+

@@ -111,7 +111,8 @@ function Spiel(props) {
                             key={v.id} 
                             size={8} 
                             card={v}
-                            styleOverride={{height: "calc(var(--au) * 68)", width: "calc(var(--au) * 68)", margin: "calc(var(--au) * 3)"}}
+                            isInSpiel
+                            styleOverride={{height: "calc(var(--au) * 63)", width: "calc(var(--au) * 63)", margin: "calc(var(--au) * 3)"}}
                         />))
                 }
             </div>
