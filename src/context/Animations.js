@@ -1,5 +1,6 @@
 
 import SACRIFICE_GIF from "../assets/sacrifice.gif"
+import SUNDER_GIF from '../assets/sundernew.gif';
 
 export default {
 
@@ -20,15 +21,15 @@ export default {
 
             let wrapper = subject.querySelector('.card-wrapper');
             let anim2 = subject.animate([
-                {border: "var(--au) solid transparent"},
-                {border: "var(--au) solid transparent"},
+                { border: "var(--au) solid transparent" },
+                { border: "var(--au) solid transparent" },
             ], {
                 duration: 1,
                 fill: 'forwards'
             })
             let anim1 = wrapper.animate([
-                {opacity: 1},
-                {opacity: 0}
+                { opacity: 1 },
+                { opacity: 0 }
             ], {
                 duration: 500,
                 easing: "ease-out",
@@ -54,8 +55,8 @@ export default {
             let realElement = document.querySelector(`#tile-${index}`);
             realElement.children[0].remove();
             let a = realElement.animate([
-                {filter: "grayscale(0) blur(40px) sepia(1) saturate(10) hue-rotate(180deg)", opacity: 0, transform: "scale(1.65) rotate(5deg)"},
-                {filter: "grayscale(0) blur(0px) sepia(0) saturate(1) hue-rotate(0deg)", opacity: 1, transform: "scale(1) rotate(0deg)"}
+                { filter: "grayscale(0) blur(40px) sepia(1) saturate(10) hue-rotate(180deg)", opacity: 0, transform: "scale(1.65) rotate(5deg)" },
+                { filter: "grayscale(0) blur(0px) sepia(0) saturate(1) hue-rotate(0deg)", opacity: 1, transform: "scale(1) rotate(0deg)" }
             ], {
                 duration: 500
             })
@@ -68,5 +69,92 @@ export default {
                 anim?.cancel();
             }
         }
-    }
+    },
+
+    sunder: {
+        chargeMs: 750,
+
+        shake: [
+            { transform: 'translate(0, 0) scale(1)' },
+            { transform: 'translate(-4px, 2px) scale(1.03)' },
+            { transform: 'translate(3.5px, -3px) scale(1.06)' },
+            { transform: 'translate(-4.5px, -2.5px) scale(1.09)' },
+            { transform: 'translate(3px, 3.5px) scale(1.12)' },
+            { transform: 'translate(-3.5px, -3px) scale(1.15)' },
+            { transform: 'translate(4px, 2.5px) scale(1.17)' },
+            { transform: 'translate(-3px, -4px) scale(1.19)' },
+            { transform: 'translate(2.5px, 3px) scale(1.21)' },
+            { transform: 'translate(-2px, -2.5px) scale(1.23)' },
+            { transform: 'translate(2px, 2px) scale(1.25)' },
+            { transform: 'translate(-1.5px, -1.5px) scale(1.27)' },
+            { transform: 'translate(1px, 1px) scale(1.29)' },
+            { transform: 'translate(0, 0) scale(1.3)' },
+        ],
+
+        fadeOut: [{ opacity: 1 }, { opacity: 0 }],
+
+        hideBorder: [
+            { border: '0px solid transparent' },
+            { border: '0px solid transparent' },
+        ],
+
+        colorShift: [
+            { filter: 'grayscale(0) sepia(0) invert(0) contrast(1.5) saturate(1) hue-rotate(0deg)', position: 'relative', zIndex: '9' },
+            { filter: 'grayscale(0) sepia(1) invert(1) contrast(2) saturate(1) hue-rotate(720deg)', position: 'relative', zIndex: '9' },
+        ],
+
+        burst: [
+            { filter: 'grayscale(0) blur(0px) sepia(1) invert(1) contrast(2) saturate(5) hue-rotate(0deg)', position: 'relative', zIndex: '9', opacity: 1, transform: 'scale(1.3) rotate(0deg)' },
+            { filter: 'grayscale(0) blur(40px) sepia(1) invert(1) contrast(2) saturate(5) hue-rotate(0deg)', position: 'relative', zIndex: '9', opacity: 0, transform: 'scale(2.65) rotate(5deg)' },
+        ],
+
+        screenShake: [
+            { transform: 'translate(0, 0)' },
+            { transform: 'translate(-6px, 3px)' },
+            { transform: 'translate(5px, -4px)' },
+            { transform: 'translate(-4px, 4px)' },
+            { transform: 'translate(3px, -3px)' },
+            { transform: 'translate(-2px, 2px)' },
+            { transform: 'translate(0, 0)' },
+        ],
+
+        revealTile: [
+            { filter: 'grayscale(0) blur(40px) sepia(1) saturate(10) hue-rotate(180deg)', opacity: 0, transform: 'scale(1.65) rotate(5deg)' },
+            { filter: 'grayscale(0) blur(0px) sepia(0) saturate(1) hue-rotate(0deg)', opacity: 1, transform: 'scale(1) rotate(0deg)' },
+        ],
+
+        /** Returns a function that reveals the empty tile, or null if there is no tile. */
+        begin({ index }) {
+            const tile = document.querySelector(`#tile-${index}`);
+            if (!tile) return null;
+
+            const gif = document.createElement('img');
+            gif.src = `${SUNDER_GIF}?t=${Date.now()}`; // forces the gif to restart
+            gif.className = 'sunder';
+            tile.prepend(gif);
+
+            const wrapper = tile.querySelector('.card-wrapper');
+            const duration = this.chargeMs;
+
+            // order matters: later animations override earlier ones
+            const shake = tile.animate(this.shake, { duration, easing: 'linear' });
+            const fade = wrapper.animate(this.fadeOut, { duration: 500, easing: 'ease-out', fill: 'forwards' });
+            const border = tile.animate(this.hideBorder, { duration: 1, fill: 'forwards' });
+            const color = tile.animate(this.colorShift, { duration, easing: 'ease-out' });
+            const burst = tile.animate(this.burst, { duration: 150, delay: duration, easing: 'ease-out', fill: 'forwards' });
+            document.querySelector('.main')?.animate(this.screenShake, { duration: 350, delay: duration, easing: 'ease-out' });
+
+            const removeGif = () => gif.remove();
+            color.finished.then(removeGif, removeGif);
+
+            return () => {
+                const emptyTile = document.querySelector(`#tile-${index}`);
+                const reveal = emptyTile?.animate(this.revealTile, { duration: 500 });
+                reveal?.finished.then(() => {
+                    [shake, fade, border, color, burst, reveal].forEach((animation) => animation.cancel());
+                });
+            };
+        },
+    },
+
 }
