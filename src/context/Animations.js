@@ -157,4 +157,33 @@ export default {
         },
     },
 
+    attack: {
+        begin(from, to) {
+            const attacker = document.querySelector(`#tile-${from}`);
+            const target = document.querySelector(`#tile-${to}`);
+            if (!attacker || !target) return;
+
+            const a = attacker.getBoundingClientRect();
+            const b = target.getBoundingClientRect();
+            const distance = Math.hypot(b.left - a.left, b.top - a.top);
+            const x = (b.left - a.left) / distance * a.width * 0.5;
+            const y = (b.top - a.top) / distance * a.height * 0.5;
+
+            // lunge half a tile towards the target and back
+            attacker.animate([
+                { transform: 'translate(0, 0)', zIndex: 99 },
+                { transform: `translate(${x}px, ${y}px) scale(1.1)`, zIndex: 99, offset: 0.35 },
+                { transform: 'translate(0, 0)', zIndex: 99 },
+            ], { duration: 320, easing: 'ease-out' });
+
+            target.animate([
+                { transform: 'translate(0, 0)', filter: 'brightness(4)' },
+                { transform: 'translate(-5px, 3px)', filter: 'brightness(3)' },
+                { transform: 'translate(4px, -3px)', filter: 'brightness(2)' },
+                { transform: 'translate(-2px, 2px)', filter: 'brightness(1.5)' },
+                { transform: 'translate(0, 0)', filter: 'brightness(1)' },
+            ], { duration: 300, delay: 100, easing: 'ease-out' });
+        },
+    },
+
 }

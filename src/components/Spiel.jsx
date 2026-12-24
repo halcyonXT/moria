@@ -124,8 +124,8 @@ function Spiel(props) {
             </div>
             <br/>
             <div className="spiel-under">
-                <button className="spiel-actions top-actions" style={{opacity: (game.turn.drawn === game.turn.drawMax) ? 0.5 : 1}} onClick={drawCardHandler}>Draw</button>
-                <button className="spiel-actions top-actions" onClick={game.endTurn}>End Turn</button>
+                <button className="spiel-actions top-actions" style={{opacity: game.turn.points < 1 ? 0.5 : 1}} onClick={drawCardHandler}>Draw</button>
+                <button className="spiel-actions top-actions" onClick={game.endTurn}>End Turn ({game.turn.points})</button>
                 <button className="spiel-actions action-sunder" onClick={game.sunder}>Sunder</button>
                 <button className="spiel-actions action-sacrifice" onClick={game.sacrifice}>Sacrifice</button>
                 <div className='rbar bar-blood'>
@@ -150,7 +150,7 @@ function Spiel(props) {
                 <div className='rbar bar-soul'>
                     <div style={{color:"white"}}>{forecast.peace}</div>
                     <div style={{color:"white"}}>{forecast.roll}</div>
-                    <div style={{color:"white"}}>{forecast.terrotiry}</div>
+                    <div style={{color:"white"}}>{forecast.territory}</div>
                     <div style={{color:"white"}}>{forecast.total}</div>
                 </div>
             </div>

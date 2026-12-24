@@ -1,0 +1,220 @@
+import { CARDS, getRandomCard } from '../cards';
+
+// ---------- constants ----------
+
+export const boardSize = 9;
+export const tileCount = boardSize * boardSize; // tiles are indexed 1 to 81
+
+export const HAND_MAX = 6;
+export const CARDS_PER_DRAW = 2;
+export const POINTS_PER_TURN = 3;
+export const POINT_COST = { draw: 1, place: 1, move: 0.5, attack: 1, consume: 1 };
+
+const SHIELD_REGEN = 1;
+const BLOOD_REGEN = 1;
+
+const HOLLOWS = ["owl", "penance", "excess", "despot", "apparition"];
+const DAMAGE_ORDER = ["defense", "blood", "soul"];
+const TURN_AFFLICTIONS = ["wounded", "exhausted"]; // these clear when the card's side ends its turn
+
+const DIRECTIONS = [
+    [-1, -1], [-1, 0], [-1, 1],
+    [ 0, -1],          [ 0, 1],
+    [ 1, -1], [ 1, 0], [ 1, 1],
+];
+
+// ---------- helpers ----------
+
+export const clamp = (n, min, max) => Math.min(Math.max(n, min), max);
+
+export const getOtherSide = (side) => side === "blue" ? "red" : "blue";
+
+export const isHollow = (card) => HOLLOWS.includes(card.key);
+
+export const getHealth = ({ stats }) => stats.defense + stats.blood + stats.soul;
+
+const getRow = (tile) => Math.floor((tile - 1) / boardSize);
+const getCol = (tile) => (tile - 1) % boardSize;
+
+/** distance in steps, where a diagonal step counts as one */
+export const getDistance = (a, b) => (
+    Math.max(Math.abs(getRow(a) - getRow(b)), Math.abs(getCol(a) - getCol(b)))
+);
+
+export const createCard = (side) => {
+    const key = getRandomCard();
+    const base = CARDS[key];
+    return {
+        id: Math.random().toString(36).slice(2),
+        key,
+        side,
+        index: null, // null while in hand
+        traits: null,
+        afflictions: [],
+        stats: {
+            ...base,
+            maxBlood: base.blood,
+            maxSoul: base.soul,
+            maxDefense: base.defense,
+        },
+    };
+};
+
+// ---------- movement and attack range ----------
+
+/** visits every tile in a card's range; return false from visit to stop going in that direction */
+const walkRange = ({ index, stats: { range } }, visit) => {
+    for (const [rowStep, colStep] of DIRECTIONS) {
+        const isDiagonal = rowStep !== 0 && colStep !== 0;
+        // diagonals reach 1 less, but never below 1
+        const reach = isDiagonal && range > 1 ? range - 1 : range;
+
+        for (let step = 1; step <= reach; step++) {
+            const row = getRow(index) + rowStep * step;
+            const col = getCol(index) + colStep * step;
+            const isOnBoard = row >= 0 && row < boardSize && col >= 0 && col < boardSize;
+            if (!isOnBoard) break;
+            if (visit(row * boardSize + col + 1) === false) break;
+        }
+    }
+};
+
+// each side places cards on its own edge, as many rows deep as the card's range
+const getPlacementTiles = (card, board) => {
+    const tiles = [];
+    for (let tile = 1; tile <= tileCount; tile++) {
+        const rowsFromEdge = card.side === "blue" ? boardSize - 1 - getRow(tile) : getRow(tile);
+        if (rowsFromEdge < card.stats.range && !board[tile]) tiles.push(tile);
+    }
+    return tiles;
+};
+
+/** every tile the card can go to: its moves if it's on the board, its placements if it's in hand */
+export const getMovement = (card, board) => {
+    if (card.afflictions.includes("exhausted")) return [];
+    if (!card.index) return getPlacementTiles(card, board);
+
+    const tiles = [];
+    walkRange(card, (tile) => {
+        if (board[tile]) return isHollow(card); // only Hollows pass through cards
+        tiles.push(tile);
+    });
+    return tiles;
+};
+
+/** every tile with an enemy the card can attack */
+export const getTargets = (card, board) => {
+    if (!card.index || !card.stats.attack) return [];
+
+    const tiles = [];
+    walkRange(card, (tile) => {
+        const other = board[tile];
+        if (!other) return;
+        if (other.side !== card.side) tiles.push(tile);
+        return isHollow(card);
+    });
+    return tiles;
+};
+
+// ---------- territory ----------
+
+/** every tile straight behind the card, back to its own edge of the board */
+export const getControl = (card) => {
+    if (!card.index || isHollow(card)) return [];
+
+    const tiles = [];
+    const back = card.side === "blue" ? boardSize : -boardSize;
+    for (let tile = card.index + back; tile >= 1 && tile <= tileCount; tile += back) {
+        tiles.push(tile);
+    }
+    return tiles;
+};
+
+/** tiles: who controls each tile, blue and red: how many tiles each side controls */
+export const getTerritory = (board) => {
+    const claimed = { blue: new Set(), red: new Set() };
+    for (const card of Object.values(board)) {
+        for (const tile of getControl(card)) claimed[card.side].add(tile);
+    }
+
+    const territory = { tiles: {}, blue: 0, red: 0 };
+    for (const side of ["blue", "red"]) {
+        for (const tile of claimed[side]) {
+            if (claimed[getOtherSide(side)].has(tile)) continue; // both claim it, nobody gets it
+            territory.tiles[tile] = side;
+            territory[side]++;
+        }
+    }
+    return territory;
+};
+
+// ---------- combat ----------
+
+/** returns the new board, and the blood and soul left over for the attacker's player */
+export const resolveAttack = (board, from, to) => {
+    const attacker = board[from];
+    const target = board[to];
+    const next = { ...board };
+
+    // defense takes the hit first, then blood, then soul
+    const stats = { ...target.stats };
+    const lost = {};
+    let damage = attacker.stats.attack;
+    for (const stat of DAMAGE_ORDER) {
+        lost[stat] = Math.min(stats[stat], damage);
+        stats[stat] -= lost[stat];
+        damage -= lost[stat];
+    }
+
+    const hurt = { ...target, stats };
+    if (getHealth(hurt) === 0) {
+        delete next[to];
+    } else {
+        next[to] = { ...hurt, afflictions: [...new Set([...hurt.afflictions, "wounded"])] };
+    }
+
+    // lost blood and soul heal the attacker's side, nearest card first, ties are random
+    const allies = Object.values(next)
+        .filter((card) => card.side === attacker.side)
+        .map((card) => ({ index: card.index, order: getDistance(card.index, to) + Math.random() }))
+        .sort((a, b) => a.order - b.order);
+
+    const leftover = {};
+    for (const [stat, max] of [["blood", "maxBlood"], ["soul", "maxSoul"]]) {
+        let pool = lost[stat];
+        for (const { index } of allies) {
+            const ally = next[index];
+            const healed = Math.min(ally.stats[max] - ally.stats[stat], pool);
+            if (healed <= 0) continue;
+            next[index] = { ...ally, stats: { ...ally.stats, [stat]: ally.stats[stat] + healed } };
+            pool -= healed;
+        }
+        leftover[stat] = pool;
+    }
+
+    return { board: next, leftover };
+};
+
+/** runs when a side's turn starts: its cards recover, and the other side's wounds and exhaustion clear */
+export const regenerate = (board, side) => {
+    const next = { ...board };
+    for (const card of Object.values(board)) {
+        const { index, stats, afflictions } = card;
+
+        if (card.side !== side) {
+            next[index] = { ...card, afflictions: afflictions.filter((name) => !TURN_AFFLICTIONS.includes(name)) };
+            continue;
+        }
+
+        const isWounded = afflictions.includes("wounded");
+        next[index] = {
+            ...card,
+            stats: {
+                ...stats,
+                defense: Math.min(stats.defense + SHIELD_REGEN, stats.maxDefense),
+                blood: isWounded ? stats.blood : Math.min(stats.blood + BLOOD_REGEN, stats.maxBlood),
+            },
+        };
+    }
+    return next;
+};

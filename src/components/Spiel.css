@@ -102,11 +102,11 @@
 
 .top-actions {
     border-style: solid;
-    border-width: calc(var(--au) * 9);
+    border-width: calc(var(--au) * 4);
     border-image-source: url('../assets/button-border.png');
-    border-image-slice: 100;
+    border-image-slice: 90;
     background: black;
-    font-size: calc(18 * var(--au));
+    font-size: calc(16 * var(--au));
     color: #CCC;
 }
 

@@ -10,7 +10,9 @@
 }
 
 .tile {
-    --grid-l: 14;
+    --grid-r: 14;
+    --grid-g: 14;
+    --grid-b: 30;
     box-sizing: border-box;
     /*border: calc(var(--au) * 2) solid var(--inactive);*/
     aspect-ratio: 1 / 1 !important;
@@ -35,15 +37,15 @@
     to right,
     transparent 0,
     transparent calc(var(--au) * 10 - 1px),
-    rgb(var(--grid-l), var(--grid-l), var(--grid-l)) calc(var(--au) * 10 - 1px),
-    rgb(var(--grid-l), var(--grid-l), var(--grid-l)) calc(var(--au) * 10)
+    rgb(var(--grid-r), var(--grid-g), var(--grid-b)) calc(var(--au) * 10 - 1px),
+    rgb(var(--grid-r), var(--grid-g), var(--grid-b)) calc(var(--au) * 10)
   ),
   repeating-linear-gradient(
     to bottom,
     transparent 0,
     transparent calc(var(--au) * 10 - 1px),
-    rgb(var(--grid-l), var(--grid-l), var(--grid-l)) calc(var(--au) * 10 - 1px),
-    rgb(var(--grid-l), var(--grid-l), var(--grid-l)) calc(var(--au) * 10)
+    rgb(var(--grid-r), var(--grid-g), var(--grid-b)) calc(var(--au) * 10 - 1px),
+    rgb(var(--grid-r), var(--grid-g), var(--grid-b)) calc(var(--au) * 10)
   );
     outline-width: 0px !important;
 }
@@ -76,6 +78,14 @@
 
 .tile.available {
     filter: brightness(4);
+}
+
+.tile.enemy {
+    background-color: rgb(110 0 0 / 0.55);
+}
+
+.tile.target {
+    background-color: rgb(255 40 40 / 0.7);
 }
 
 .tile.selected {
@@ -432,3 +442,9 @@
 
 
 
+
+.card-bot-left.card-bot-bot {
+    left: 40%;
+    bottom: 28%;
+    z-index: 10;
+}

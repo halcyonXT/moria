@@ -36,7 +36,7 @@ function Tile(props) {
     const [hasAnimated, setHasAnimated] = React.useState(false);
     const [bg, setBg] = React.useState(inners[~~(Math.random() * (Object.keys(inners)).length)]);
     const [bg1, setBg1] = React.useState(overs[~~(Math.random() * 4)]);
-    const [body, setBody] = React.useState(!ctx.board[props.index] ? (props.card ? props.card : null) : ctx.board[props.index]);
+    const body = props.card ?? ctx.board[props.index] ?? null;
 
     React.useEffect(() => {
         if (props.animate) {
@@ -48,15 +48,6 @@ function Tile(props) {
             isInSpiel = true;
         }
     }, [])
-
-    React.useEffect(() => {
-        if (!body && ctx.board[props.index]) {
-            setBody(ctx.board[props.index]);
-        }
-        if (body && !ctx.board[props.index] && !props.card) {
-            setBody(null);
-        }
-    }, [ctx.board]);
 
     const afflictionsElement = (() => {
         if (!body) return <></>;
@@ -75,6 +66,8 @@ function Tile(props) {
                 ${ctx.selected?.id == body?.id ? 'selected' : ''} 
                 ${(props.animate && !hasAnimated) ? 'animate' : ''}
                 ${ctx.boardAvailable[props.index] ? 'available' : ''}
+                ${ctx.boardTargets[props.index] ? 'target' : ''}
+                ${body?.side === 'red' ? 'enemy' : ''}
             `
             } 
             onClick={
@@ -107,35 +100,17 @@ function Tile(props) {
                                 <div className="card-karma card-blessings"></div>
                             </div>
                             <div className="card-bars">
-                                <div className="bars soul">
-                                        {
-                                            Array.from({ length: CARDS[body.key].soul }, (_, i) => (
-                                                <div key={i} className="bar" style={{height: `calc(calc(100% / ${CARDS[body.key].soul}))`}}></div>
-                                            ))
-                                        }
-                                </div>
-                                <div className="bars blood">
-                                        {
-                                            Array.from({ length: CARDS[body.key].blood }, (_, i) => (
-                                                <div key={i} className="bar" style={{height: `calc(calc(100% / ${CARDS[body.key].blood}))`}}></div>
-                                            ))
-                                        }
-                                </div>
-                                <div className="bars defense">
-                                        {
-                                            Array.from({ length: CARDS[body.key].defense }, (_, i) => (
-                                                <div key={i} className="bar" style={{height: `calc(calc(100% / ${CARDS[body.key].defense}))`}}></div>
-                                            ))
-                                        }
-                                </div>
-                                <div className="bars attack">
-                                        {
-                                            Array.from({ length: CARDS[body.key].attack }, (_, i) => (
-                                                <div key={i} className="bar" style={{height: `calc(calc(100% / ${CARDS[body.key].defense}))`}}></div>
-                                            ))
-                                        }
-                                </div>
-                                
+                                {
+                                    ["soul", "blood", "defense", "attack"].map((stat) => (
+                                        <div key={stat} className={`bars ${stat}`}>
+                                            {
+                                                Array.from({ length: body.stats[stat] }, (_, i) => (
+                                                    <div key={i} className="bar" style={{height: `calc(100% / ${CARDS[body.key][stat]})`}}></div>
+                                                ))
+                                            }
+                                        </div>
+                                    ))
+                                }
                             </div>
                             {/* <div className="card-essence">
                                 
@@ -146,19 +121,19 @@ function Tile(props) {
                             <div className="card-stats" style={props.isInSpiel ? {fontSize: "calc(8 * var(--au))"} : {}}>
                                 <div className='horizontal'></div>
                                 <div className='stat blood'>
-                                    <div className="icon"></div>{CARDS[body.key].blood}
+                                    <div className="icon"></div>{body.stats.blood}
                                 </div>
                                 <div className="stat soul">
-                                    <div className="icon"></div>{CARDS[body.key].soul}
+                                    <div className="icon"></div>{body.stats.soul}
                                 </div>
                                 <div className="stat range">
-                                    <div className="icon"></div>{CARDS[body.key].range}
+                                    <div className="icon"></div>{body.stats.range}
                                 </div>
                                 <div className='stat attack'>
-                                    <div className="icon"></div>{CARDS[body.key].attack}
+                                    <div className="icon"></div>{body.stats.attack}
                                 </div>
                                 <div className="stat defend">
-                                    <div className="icon"></div>{CARDS[body.key].defense}
+                                    <div className="icon"></div>{body.stats.defense}
                                 </div>
                             </div>
                             {
