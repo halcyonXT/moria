@@ -15,7 +15,7 @@ import blaspheme from './assets/blaspheme.gif'
 import rend from './assets/rend.gif'
 import xix from './assets/xix.gif'
 import wraith from './assets/wraith.gif'
-import impaler from './assets/impaler.png'
+import impaler from './assets/impaler.gif'
 import apparition from './assets/apparittion.gif'
 import despot from './assets/despot.gif'
 import excess from './assets/excess.png'
@@ -45,7 +45,7 @@ const CARDS = {
         blood: 7,
         range: 3,
         image: hallowaythird,
-        rarity: 166,
+        rarity: 0,
     },
     "hallowaythird": {
         id: 'card_001',
