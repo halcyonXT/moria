@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useMemo, useRef, useState, useEffect } from 'react';
 import { CARDS, getRandomCard } from '../cards';
 import SUNDER from '../assets/sunder.mp3';
 import SACRIFICE from '../assets/sacrifice.mp3';
@@ -12,10 +12,13 @@ const boardSize = 9;
 const tileCount = boardSize * boardSize; // tiles are indexed 1 to 81
 
 const RESOURCE_MAX = 10;
+const KARMA_MAX = 100;
 const KARMA_COST = { blood: 10, soul: 20 };
+const PEACE_KARMA = 10;
+const TERRITORY_KARMA = 10; // gained at full control, lost if the enemy has it
 
 const NOTHING_SELECTED = { id: "none" };
-const TURN_DEFAULT = { drawMax: 9999, drawn: 0, side: "blue" };
+const TURN_DEFAULT = { drawMax: 9999, drawn: 0, side: "blue", peace: true };
 
 const DIRECTIONS = [
     [-1, -1], [-1, 0], [-1, 1],
@@ -28,6 +31,11 @@ const DIRECTIONS = [
 const getUID = () => Math.random().toString(36).slice(2);
 
 const addUnique = (arr, el) => arr.includes(el) ? arr : [...arr, el];
+
+const clamp = (n, min, max) => Math.min(Math.max(n, min), max);
+
+// Hollows are the only cards with no blood and no soul
+const isHollow = ({ stats }) => !stats.maxBlood && !stats.maxSoul;
 
 const createCard = (side) => {
     const key = getRandomCard();
@@ -54,8 +62,10 @@ const playSfx = (src, onDone) => {
     sfx.play().catch(onDone); // if the sound can't play, still finish the action
 };
 
-const getMovementTiles = ({ index, stats: { range } }, board) => {
-    const available = {};
+// ---------- range ----------
+
+/** visits every tile in a card's range; return false from visit to stop going in that direction */
+const walkRange = ({ index, stats: { range } }, visit) => {
     const startRow = Math.floor((index - 1) / boardSize);
     const startCol = (index - 1) % boardSize;
 
@@ -69,14 +79,17 @@ const getMovementTiles = ({ index, stats: { range } }, board) => {
             const col = startCol + colStep * step;
             const isOnBoard = row >= 0 && row < boardSize && col >= 0 && col < boardSize;
             if (!isOnBoard) break;
-
-            const target = row * boardSize + col + 1;
-            if (board[target]) break; // blocked by another card
-
-            available[target] = true;
+            if (visit(row * boardSize + col + 1) === false) break;
         }
     }
+};
 
+const getMovementTiles = (card, board) => {
+    const available = {};
+    walkRange(card, (tile) => {
+        if (board[tile]) return false; // blocked by another card
+        available[tile] = true;
+    });
     return available;
 };
 
@@ -97,7 +110,49 @@ const getAvailableTiles = (card, board) => {
     return card.index ? getMovementTiles(card, board) : getPlacementTiles(card, board);
 };
 
+// ---------- territory ----------
+
+/** tiles: who controls each tile, blue and red: how many tiles each side controls */
+const getTerritory = (board) => {
+    const power = {}; // above 0 is blue, below 0 is red
+
+    for (const card of Object.values(board)) {
+        if (isHollow(card)) continue;
+        const { range } = card.stats;
+        const strength = card.side === "blue" ? range : -range;
+        const addPower = (tile) => { power[tile] = (power[tile] ?? 0) + strength; };
+
+        addPower(card.index);
+        walkRange(card, (tile) => {
+            addPower(tile);
+            return !board[tile]; // reaches the first card in the way, but not past it
+        });
+    }
+
+    const territory = { tiles: {}, blue: 0, red: 0 };
+    for (const [tile, value] of Object.entries(power)) {
+        if (value === 0) continue; // tied, nobody controls it
+        const side = value > 0 ? "blue" : "red";
+        territory.tiles[tile] = side;
+        territory[side]++;
+    }
+    return territory;
+};
+
+// ---------- karma ----------
+
+/** luck is 0 to 1. Rolls 1-3 at 10 karma, 5-10 at 80, 6-12 at 100 */
+const getKarmaRoll = (karma, luck) => {
+    const min = Math.max(1, Math.round(karma / 16));
+    const max = 2 + Math.round(karma / 10);
+    return min + Math.floor(luck * (max - min + 1));
+};
+
 // ---------- provider ----------
+
+const RESOURCES_DEFAULT = { soul: 0, blood: 0, karma: 100 };
+
+const getOtherSide = (side) => side === "blue" ? "red" : "blue";
 
 export function GameProvider({ children }) {
     const [turn, setTurn] = useState(TURN_DEFAULT);
@@ -105,12 +160,46 @@ export function GameProvider({ children }) {
     const [enemyHand, setEnemyHand] = useState([]);
     const [board, setBoard] = useState({});
     const [selected, setSelected] = useState(NOTHING_SELECTED);
-    const [resources, setResources] = useState({ soul: 0, blood: 0, karma: 100 });
+    const [resources, setResources] = useState({ blue: RESOURCES_DEFAULT, red: RESOURCES_DEFAULT });
+
+    // rolled once per turn, so the forecast always matches what you get
+    const [karmaLuck, setKarmaLuck] = useState(() => Math.random());
 
     // tiles that can't be clicked while an animation plays on them
     const lockedTiles = useRef(new Set());
 
     const boardAvailable = useMemo(() => getAvailableTiles(selected, board), [selected, board]);
+    const territory = useMemo(() => getTerritory(board), [board]);
+
+    // ----- resources and karma -----
+
+    /** getChanges receives that side's resources and returns the ones to change */
+    const changeResources = (side, getChanges) => {
+        setResources(prev => ({
+            ...prev,
+            [side]: { ...prev[side], ...getChanges(prev[side]) },
+        }));
+    };
+
+    const breakPeace = () => setTurn(prev => ({ ...prev, peace: false }));
+
+    /** what the current side's karma changes by when their turn ends */
+    const forecast = useMemo(() => {
+        const { side } = turn;
+        const lead = (territory[side] - territory[getOtherSide(side)]) / tileCount;
+
+        const fromTerritory = Math.round(lead * TERRITORY_KARMA);
+        const fromRoll = getKarmaRoll(resources[side].karma, karmaLuck);
+        const fromPeace = turn.peace ? PEACE_KARMA : 0;
+
+        return {
+            side,
+            territory: fromTerritory,
+            roll: fromRoll,
+            peace: fromPeace,
+            total: fromTerritory + fromRoll + fromPeace,
+        };
+    }, [turn, territory, resources, karmaLuck]);
 
     // ----- sunder and sacrifice -----
 
@@ -123,17 +212,17 @@ export function GameProvider({ children }) {
     };
 
     const canConsume = (type) => (
-        selected.id !== "none" && selected.index && resources.karma >= KARMA_COST[type]
+        selected.id !== "none" && selected.index && resources[turn.side].karma >= KARMA_COST[type]
     );
 
-    /** takes the selected card's soul or blood, pays the karma and locks its tile */
+    /** gives the selected card's soul or blood to the current side, takes the karma and locks the tile */
     const consumeSelected = (type) => {
         const amount = selected.stats[type];
-        setResources(prev => ({
-            ...prev,
-            [type]: Math.min(prev[type] + amount, RESOURCE_MAX),
-            karma: prev.karma - KARMA_COST[type],
+        changeResources(turn.side, (current) => ({
+            [type]: Math.min(current[type] + amount, RESOURCE_MAX),
+            karma: current.karma - KARMA_COST[type],
         }));
+        breakPeace();
         lockedTiles.current.add(selected.index);
         setSelected(NOTHING_SELECTED);
     };
@@ -208,20 +297,36 @@ export function GameProvider({ children }) {
         addToHand(prev => [card, ...prev]);
     };
 
+    // ----- turns -----
+
     const endTurn = () => {
-        setTurn(prev => ({ ...TURN_DEFAULT, side: prev.side === "blue" ? "red" : "blue" }));
+        changeResources(turn.side, ({ karma }) => ({
+            karma: clamp(karma + forecast.total, 0, KARMA_MAX),
+        }));
+        setKarmaLuck(Math.random());
+        setTurn({ ...TURN_DEFAULT, side: getOtherSide(turn.side) });
     };
+
+    // the enemy's turn, for now it just waits and passes
+    useEffect(() => {
+        if (turn.side !== "red") return;
+        const timer = setTimeout(endTurn, 500);
+        return () => clearTimeout(timer);
+    }, [turn.side, forecast]);
 
     const value = {
         boardSize,
         board,
         boardAvailable,
+        territory,
+        forecast,
         hand,
         setHand,
         enemyHand,
         selected,
         turn,
-        ...resources, // soul, blood, karma
+        ...resources.blue, // your soul, blood, karma
+        enemyResources: resources.red,
         select,
         place,
         draw,

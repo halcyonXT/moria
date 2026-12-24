@@ -92,14 +92,20 @@ let KARMA_NAMES = {
     0: "CURSED",
 }
 
+const FORECAST_DEFAULT = {territory: 0, roll: 0, peace: 0, total: 0};
 let animated_pool = {};
 
 function Spiel(props) {
     const game = useGame();
+    const [forecast, setForecast] = React.useState({...FORECAST_DEFAULT});
 
     const drawCardHandler = () => {
         game.draw();
     }
+
+    React.useEffect(() => {
+        setForecast(game.forecast);
+    }, [game.forecast]);
 
     return (
         <>
@@ -113,7 +119,7 @@ function Spiel(props) {
                             card={v}
                             isInSpiel
                             styleOverride={{height: "calc(var(--au) * 63)", width: "calc(var(--au) * 63)", margin: "calc(var(--au) * 3)"}}
-                        />))
+                    />))
                 }
             </div>
             <br/>
@@ -140,6 +146,12 @@ function Spiel(props) {
                     <div className="count-karma">{game.karma === 100 ? "" : game.karma}</div>
                     <div className='innerbar inner-karma' style={{width: `${(game.karma / 100) * 100}%`}}></div>
                     <div className="innertext innertext-karma">{KARMA_NAMES[Math.ceil(game.karma / 10)]}</div>
+                </div>
+                <div className='rbar bar-soul'>
+                    <div style={{color:"white"}}>{forecast.peace}</div>
+                    <div style={{color:"white"}}>{forecast.roll}</div>
+                    <div style={{color:"white"}}>{forecast.terrotiry}</div>
+                    <div style={{color:"white"}}>{forecast.total}</div>
                 </div>
             </div>
         </>
