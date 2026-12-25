@@ -1,0 +1,123 @@
+.options-open, .options-tab, .options-close {
+    background: black;
+    border: 0;
+    color: #888;
+    cursor: pointer;
+    font-size: calc(13 * var(--au));
+    transition-duration: 100ms;
+}
+
+.options-open:hover, .options-tab:hover, .options-close:hover, .options-tab.active {
+    color: white;
+}
+
+.options-open {
+    position: absolute;
+    top: calc(8 * var(--au));
+    right: calc(8 * var(--au));
+}
+
+.options-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 999999999; /* the bars in the sidebar are really high too */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgb(0 0 0 / 0.75);
+}
+
+.options {
+    width: 42%;
+    height: 48%;
+    box-sizing: border-box;
+    padding: calc(20 * var(--au));
+    display: flex;
+    flex-direction: column;
+    gap: calc(16 * var(--au));
+    background: black;
+    outline: calc(1 * var(--au)) solid rgb(66, 66, 66);
+    color: #CCC;
+}
+
+.options-title {
+    font-size: calc(26 * var(--au));
+    text-align: center;
+}
+
+.options-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+.options-tabs {
+    width: 24%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: calc(8 * var(--au));
+    border-right: calc(1 * var(--au)) solid rgb(40, 40, 40);
+}
+
+.options-tab {
+    font-size: calc(16 * var(--au));
+}
+
+.options-tab.active::before {
+    content: "> ";
+}
+
+.options-panel {
+    flex: 1;
+    padding-left: calc(24 * var(--au));
+    display: flex;
+    flex-direction: column;
+    gap: calc(20 * var(--au));
+    overflow-y: auto;
+}
+
+.option {
+    display: flex;
+    align-items: center;
+    gap: calc(12 * var(--au));
+    font-size: calc(15 * var(--au));
+}
+
+.option-name {
+    width: 24%;
+}
+
+.option-value {
+    width: 10%;
+    text-align: right;
+}
+
+.option input[type="range"] {
+    flex: 1;
+    appearance: none;
+    height: calc(6 * var(--au));
+    margin: 0;
+    background: linear-gradient(to right, rgb(200, 200, 200) var(--fill), rgb(40, 40, 40) var(--fill));
+    cursor: pointer;
+}
+
+.option input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: calc(10 * var(--au));
+    height: calc(18 * var(--au));
+    background: white;
+}
+
+.option input[type="range"]::-moz-range-thumb {
+    width: calc(10 * var(--au));
+    height: calc(18 * var(--au));
+    border: 0;
+    border-radius: 0;
+    background: white;
+}
+
+.options-close {
+    align-self: center;
+    font-size: calc(16 * var(--au));
+}

@@ -1,6 +1,7 @@
 import React from 'react'
 import './Board.css'
 import Tile from './Tile'
+import Troops from './Troops'
 import { useGame } from '../context/GameContext';
 
 
@@ -9,6 +10,8 @@ function Board() {
 
     return (
         <>
+            <Troops side="red" />
+            <Troops side="blue" />
             <div className='board'>
                 {
                     Array.from({ length: ctx.boardSize * ctx.boardSize }, (_, i) => {

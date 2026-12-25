@@ -2,7 +2,9 @@ import React from 'react'
 import './App.css'
 import Board from './components/Board.jsx'
 import Spiel from './components/Spiel.jsx'
-import maintrack from './assets/maintrack.mp3'
+import Options from './components/Options.jsx'
+import { useGame } from './context/GameContext.jsx'
+import { startDrone, stopDrone, setDroneDarkness } from './drone'
 import { preloadAssets } from "./preloadAssets";
 
 
@@ -101,11 +103,13 @@ const Filter = <svg style={{ position: 'absolute', width: 0, height: 0 }}>
 
 
 
-function App(props) {
-    const audioRef = React.useRef(null);
+const ENEMY_TERRITORY_MAX = 80; // the drone treats this many enemy territory points as the worst case
 
+function App(props) {
+    const game = useGame();
     const [ready, setReady] = React.useState(false)
     const [progress, setProgress] = React.useState(0)
+    const [hasSound, setHasSound] = React.useState(false)
 
 
     React.useEffect(() => {
@@ -116,15 +120,23 @@ function App(props) {
         });
 
         const playOnInteract = () => {
-            let did = audioRef.current?.play()
-            if (did) {
-                window.removeEventListener('click', playOnInteract)
-            }
+            startDrone();
+            setHasSound(true);
         }
-        window.addEventListener('click', playOnInteract)
+        window.addEventListener('click', playOnInteract, { once: true })
 
-        return () => window.removeEventListener('click', playOnInteract);
+        return () => {
+            window.removeEventListener('click', playOnInteract);
+            stopDrone();
+        }
     }, []);
+
+    // low karma and enemy territory both drag the drone down
+    React.useEffect(() => {
+        const karmaLost = 1 - game.karma / 100;
+        const enemyControl = Math.min(game.territory.red / ENEMY_TERRITORY_MAX, 1);
+        setDroneDarkness(Math.min(karmaLost + enemyControl * 0.4, 1)); // low karma alone is enough to go all the way down
+    }, [game.karma, game.territory, hasSound]);
 
     if (!ready) {
         return <div className="loading-screen" style={{color: "white"}}>Loading... {Math.round(progress * 100)}%</div>
@@ -134,7 +146,6 @@ function App(props) {
     return (
         <>
             {/* PARENT  DIV IS CALLED .main */}
-            <audio ref={audioRef} src={maintrack} loop />
             {Filter}
             {
                 !props.pseudo
@@ -154,6 +165,7 @@ function App(props) {
                 <div className="center">
                     <Board />
                 </div>
+                <Options />
             </div>
         </>
     )

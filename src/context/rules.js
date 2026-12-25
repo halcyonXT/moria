@@ -6,12 +6,14 @@ export const boardSize = 9;
 export const tileCount = boardSize * boardSize; // tiles are indexed 1 to 81
 
 export const HAND_MAX = 6;
+export const TROOPS_MAX = 8; // per side, on the board
 export const CARDS_PER_DRAW = 2;
 export const POINTS_PER_TURN = 3;
 export const POINT_COST = { draw: 1, place: 1, move: 0.5, attack: 1, consume: 1, summon: 1, imbue: 1, enchant: 1 };
 
 export const RESOURCE_MAX = 10;
 export const KARMA_MAX = 100;
+export const KARMA_COST = { blood: 10, soul: 20 }; // blood is sacrifice, soul is sunder
 
 // strongest first, high karma summons from the start of the list
 const SUMMONS = {
@@ -33,6 +35,9 @@ const MAX_STATS = { blood: "maxBlood", soul: "maxSoul", defense: "maxDefense" };
 const HOLLOWS = ["owl", "penance", "excess", "despot", "apparition"];
 const DAMAGE_ORDER = ["defense", "blood", "soul"];
 const TURN_AFFLICTIONS = ["wounded", "exhausted"]; // these clear when the card's side ends its turn
+
+// purple tiles give both sides the same, so they cancel out
+const TERRITORY_POINTS = { control: 3, range: 2, contested: 1 };
 
 const DIRECTIONS = [
     [-1, -1], [-1, 0], [-1, 1],
@@ -99,8 +104,12 @@ const walkRange = ({ index, stats: { range } }, visit) => {
     }
 };
 
+export const getTroopCount = (board, side) => Object.values(board).filter((card) => card.side === side).length;
+
 // each side places cards on its own edge, as many rows deep as the card's range
 const getPlacementTiles = (card, board) => {
+    if (getTroopCount(board, card.side) >= TROOPS_MAX) return [];
+
     const tiles = [];
     for (let tile = 1; tile <= tileCount; tile++) {
         const rowsFromEdge = card.side === "blue" ? boardSize - 1 - getRow(tile) : getRow(tile);
@@ -150,24 +159,6 @@ export const getControl = (card) => {
     return tiles;
 };
 
-/** tiles: who controls each tile, blue and red: how many tiles each side controls */
-export const getTerritory = (board) => {
-    const claimed = { blue: new Set(), red: new Set() };
-    for (const card of Object.values(board)) {
-        for (const tile of getControl(card)) claimed[card.side].add(tile);
-    }
-
-    const territory = { tiles: {}, blue: 0, red: 0 };
-    for (const side of ["blue", "red"]) {
-        for (const tile of claimed[side]) {
-            if (claimed[getOtherSide(side)].has(tile)) continue; // both claim it, nobody gets it
-            territory.tiles[tile] = side;
-            territory[side]++;
-        }
-    }
-    return territory;
-};
-
 /** class name for every tinted tile, for example { 41: "control-blue", 50: "range-purple" } */
 export const getTints = (board) => {
     let range = { blue: {}, red: {} };
@@ -187,6 +178,50 @@ export const getTints = (board) => {
         if (!blue[i] && !red[i]) continue;
         const color = (blue[i] && red[i]) ? "purple" : (blue[i] ? "blue" : "red");
         outp[i] = `${isControlled ? "control" : "range"}-${color}`;
+    }
+    return outp;
+};
+
+/** how many territory points each side has, it uses the tints so what you see is what you get */
+export const getTerritory = (tints) => {
+    let outp = { blue: 0, red: 0 };
+    for (let tint of Object.values(tints)) {
+        const [type, color] = tint.split("-");
+        if (color === "purple") {
+            outp.blue += TERRITORY_POINTS.contested;
+            outp.red += TERRITORY_POINTS.contested;
+        } else {
+            outp[color] += TERRITORY_POINTS[type];
+        }
+    }
+    return outp;
+};
+
+// ---------- threats ----------
+
+/** every card that could get hit, as { tile: [damage, damage] } */
+export const getThreats = (attackers, board) => {
+    let outp = {};
+    for (let card of attackers) {
+        for (let tile of getTargets(card, board)) outp[tile] = [...(outp[tile] ?? []), card.stats.attack];
+    }
+    return outp;
+};
+
+/** the most damage one turn can do, every attack costs a point so only the strongest few count */
+export const getTurnDamage = (hits = []) => (
+    [...hits].sort((a, b) => b - a).slice(0, POINTS_PER_TURN / POINT_COST.attack).reduce((total, n) => total + n, 0)
+);
+
+export const rest = (card) => ({ ...card, afflictions: card.afflictions.filter((name) => name !== "exhausted") });
+
+/** every card in range of an attack, as { tile: "hit" } or { tile: "deadly" } if it could die in one turn */
+export const getMarks = (board, turnSide) => {
+    // whoever is waiting for their turn will be rested by then, whoever is playing only has what's left
+    const attackers = Object.values(board).map((card) => card.side === turnSide ? card : rest(card));
+    let outp = {};
+    for (let [tile, hits] of Object.entries(getThreats(attackers, board))) {
+        outp[tile] = getTurnDamage(hits) >= getHealth(board[tile]) ? "deadly" : "hit";
     }
     return outp;
 };
@@ -284,10 +319,10 @@ export const getSummonKey = (type, karma) => {
 };
 
 /** how much of the spent blood or soul is put to use: 10-20% at 0 karma, 50-100% at 100 karma */
-const getYield = (karma) => {
+export const getYield = (karma, luck = Math.random()) => {
     const min = 0.1 + 0.4 * (karma / KARMA_MAX);
     const max = 0.2 + 0.8 * (karma / KARMA_MAX);
-    return min + Math.random() * (max - min);
+    return min + luck * (max - min);
 };
 
 /** raises a stat for good, together with its max */
@@ -298,8 +333,8 @@ const raiseStat = (stats, stat, amount) => {
 };
 
 /** turns blood into permanent stats, always at least 1 */
-export const imbueCard = (card, blood, karma) => {
-    const points = Math.max(1, Math.round(blood * getYield(karma)));
+export const imbueCard = (card, blood, karma, rate = getYield(karma)) => {
+    const points = Math.max(1, Math.round(blood * rate));
     // Hollows can't hold blood
     const pool = isHollow(card) ? IMBUE_STATS.filter((stat) => stat !== "blood") : IMBUE_STATS;
 
@@ -311,8 +346,8 @@ export const imbueCard = (card, blood, karma) => {
 };
 
 /** gives the best blessing the card doesn't have yet, and refills lost soul or adds 1 defense */
-export const enchantCard = (card, soul, karma) => {
-    const power = (soul / RESOURCE_MAX) * getYield(karma);
+export const enchantCard = (card, soul, karma, rate = getYield(karma)) => {
+    const power = (soul / RESOURCE_MAX) * rate;
     let traits = card.traits;
     const blessing = BLESSINGS.find(({ key, power: needed }) => {
         if (key === "recovery" && traits.includes("recovery2")) return false; // already has the better one

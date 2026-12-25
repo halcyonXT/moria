@@ -57,9 +57,9 @@ body, html {
   flex: none;             /* can't be squished if the parent becomes flex */
   overflow: hidden;       /* content can't spill out */
   container-type: size;   /* enables cqw units inside */
-/*   
+
   filter: url(#chromatic);
-   */
+   
   will-change: filter;
   transform: translateZ(0);
   aspect-ratio: 16 / 9;

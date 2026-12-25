@@ -61,6 +61,13 @@ function Tile(props) {
         return <div className="card-bot-right card-bot-bot">{body.traits.map(v => TRAITS[v].symbol + " ")}</div>
     })();
 
+    // only on the board, shows if the other side can reach this card
+    const markElement = (() => {
+        const mark = ctx.marks[props.index];
+        if (!body || !mark) return <></>;
+        return <div className={`card-mark ${mark}`}>{mark === "deadly" ? "\u2620\uFE0E" : "\u2694\uFE0E"}</div>
+    })();
+
     return (
         <>
             <div id={`tile-${props.index}`} className={`tile 
@@ -143,6 +150,9 @@ function Tile(props) {
                             }
                             {
                                 traitsElement
+                            }
+                            {
+                                markElement
                             }
                         </div>
                     </>

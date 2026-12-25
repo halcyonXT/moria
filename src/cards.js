@@ -56,7 +56,7 @@ const CARDS = {
         blood: 7,
         range: 3,
         image: hallowaythird,
-        rarity: 166,
+        rarity: 12,
     },
     "overascended": {
         id: 'card_001',
@@ -67,7 +67,7 @@ const CARDS = {
         blood: 11,
         range: 1,
         image: overascended,
-        rarity: 166,
+        rarity: 12,
     },
     "jenstrinity": {
         id: 'card_001',
@@ -78,7 +78,7 @@ const CARDS = {
         blood: 0,
         range: 1,
         image: jenstrinity,
-        rarity: 166,
+        rarity: 1,
     },
     "prophet": {
         id: 'card_001',
@@ -89,7 +89,7 @@ const CARDS = {
         blood: 6,
         range: 4,
         image: prophet,
-        rarity: 166,
+        rarity: 12,
     },
     "halloway": {
         id: 'card_001',
@@ -100,7 +100,7 @@ const CARDS = {
         blood: 4,
         range: 2,
         image: soullegendary,
-        rarity: 166,
+        rarity: 12,
     },
     "owl": {
         id: 'card_001',
@@ -111,7 +111,7 @@ const CARDS = {
         blood: 0,
         range: 3,
         image: owl,
-        rarity: 166,
+        rarity: 8,
     },
     "elk": {
         id: 'card_001',
@@ -122,7 +122,7 @@ const CARDS = {
         blood: 1,
         range: 2,
         image: elk,
-        rarity: 126,
+        rarity: 80,
     },
     "skeleton": {
         id: 'card_001',
@@ -133,7 +133,7 @@ const CARDS = {
         blood: 0,
         range: 1,
         image: skeleton,
-        rarity: 126,
+        rarity: 80,
     },
     "dead": {
         id: 'card_001',
@@ -144,7 +144,7 @@ const CARDS = {
         blood: 6,
         range: 1,
         image: deadweight,
-        rarity: 126,
+        rarity: 40,
     },
     // "rattle": {
     //     id: 'card_001',
@@ -166,7 +166,7 @@ const CARDS = {
         blood: 4,
         range: 2,
         image: forgemaster,
-        rarity: 126,
+        rarity: 40,
     },
     "glutton": {
         id: 'card_001',
@@ -177,7 +177,7 @@ const CARDS = {
         blood: 3,
         range: 1,
         image: glutton,
-        rarity: 126,
+        rarity: 40,
     },
     "penance": {
         id: 'card_001',
@@ -188,7 +188,7 @@ const CARDS = {
         blood: 0,
         range: 2,
         image: penance,
-        rarity: 126,
+        rarity: 8,
     },
     "excess": {
         id: 'card_001',
@@ -199,7 +199,7 @@ const CARDS = {
         blood: 0,
         range: 4,
         image: excess,
-        rarity: 126,
+        rarity: 8,
     },
     "despot": {
         id: 'card_001',
@@ -210,7 +210,7 @@ const CARDS = {
         blood: 0,
         range: 3,
         image: despot,
-        rarity: 126,
+        rarity: 8,
     },
     "apparition": {
         id: 'card_001',
@@ -221,7 +221,7 @@ const CARDS = {
         blood: 0,
         range: 4,
         image: apparition,
-        rarity: 126,
+        rarity: 8,
     },
     "wraith": {
         id: 'card_001',
@@ -232,7 +232,7 @@ const CARDS = {
         blood: 0,
         range: 3,
         image: wraith,
-        rarity: 126,
+        rarity: 1,
     },
     "xix": {
         id: 'card_001',
@@ -243,7 +243,7 @@ const CARDS = {
         blood: 0,
         range: 4,
         image: xix,
-        rarity: 96,
+        rarity: 1,
     },
     "sever": {
         id: 'card_001',
@@ -254,7 +254,7 @@ const CARDS = {
         blood: 6,
         range: 2,
         image: rend,
-        rarity: 96,
+        rarity: 1,
     },
     "blaspheme": {
         id: 'card_001',
@@ -265,7 +265,7 @@ const CARDS = {
         blood: 5,
         range: 1,
         image: impaler,
-        rarity: 126,
+        rarity: 1,
     },
     "magistrate": {
         id: 'card_001',
@@ -276,7 +276,7 @@ const CARDS = {
         blood: 0,
         range: 2,
         image: magistrate,
-        rarity: 180,
+        rarity: 1,
     },
     "raziel": {
         id: 'card_001',
@@ -287,7 +287,7 @@ const CARDS = {
         blood: 10,
         range: 1,
         image: raziel,
-        rarity: 180,
+        rarity: 1,
     },
     "lostsoul": {
         id: 'card_001',
@@ -298,7 +298,7 @@ const CARDS = {
         blood: 0,
         range: 3,
         image: ls,
-        rarity: 20,
+        rarity: 80,
     },
     "sherrif": {
         id: 'card_001',
@@ -309,7 +309,7 @@ const CARDS = {
         blood: 2,
         range: 1,
         image: she,
-        rarity: 70,
+        rarity: 80,
     },
     "absolon": {
         id: 'card_001',
@@ -320,7 +320,7 @@ const CARDS = {
         blood: 0,
         range: 2,
         image: abs,
-        rarity: 156,
+        rarity: 12,
     },
     "bbiron": {
         id: 'card_001',
@@ -331,7 +331,7 @@ const CARDS = {
         blood: 6,
         range: 1,
         image: bbiron,
-        rarity: 156,
+        rarity: 1,
     },
     "spearshot": {
         id: 'card_001',
@@ -342,7 +342,7 @@ const CARDS = {
         blood: 1,
         range: 3,
         image: ss,
-        rarity: 35,
+        rarity: 80,
     },
     "gombrumm": {
         id: 'card_001',
@@ -353,7 +353,7 @@ const CARDS = {
         blood: 0,
         range: 1,
         image: gb,
-        rarity: 15,
+        rarity: 40,
     },
     "fateseeker": {
         id: 'card_001',
@@ -364,7 +364,7 @@ const CARDS = {
         blood: 1,
         range: 2,
         image: fs,
-        rarity: 20,
+        rarity: 40,
     },
     "sentry": {
         id: 'card_001',
@@ -397,7 +397,7 @@ const CARDS = {
         blood: 1,
         range: 1,
         image: seer,
-        rarity: 40,
+        rarity: 80,
     },
     "knight": {
         id: 'card_6441q23001',
@@ -408,7 +408,7 @@ const CARDS = {
         blood: 4,
         range: 2,
         image: knight,
-        rarity: 30,
+        rarity: 40,
     },
     // ...
 };

@@ -2,10 +2,11 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import SUNDER from '../assets/sunder.mp3';
 import SACRIFICE from '../assets/sacrifice.mp3';
 import Animations from './Animations';
+import { getVolume } from '../settings';
 import { getEnemyAction } from './enemyAI';
 import {
-    boardSize, tileCount, HAND_MAX, CARDS_PER_DRAW, POINTS_PER_TURN, POINT_COST, RESOURCE_MAX, KARMA_MAX,
-    clamp, createCard, getOtherSide, getMovement, getTargets, getControl, getTerritory, getTints,
+    boardSize, HAND_MAX, TROOPS_MAX, CARDS_PER_DRAW, POINTS_PER_TURN, POINT_COST, RESOURCE_MAX, KARMA_MAX, KARMA_COST,
+    clamp, createCard, getOtherSide, getMovement, getTargets, getControl, getTerritory, getTints, getTroopCount, getMarks,
     resolveAttack, regenerate, exhaust, getSummonKey, imbueCard, enchantCard,
 } from './rules';
 
@@ -17,9 +18,9 @@ const PLAYER = "blue";
 const ENEMY = "red";
 const ENEMY_DELAY = 700; // ms between enemy actions
 
-const KARMA_COST = { blood: 10, soul: 20 };
 const PEACE_KARMA = 5;
-const TERRITORY_KARMA = 4; // gained at full control, lost if the enemy has it
+const TERRITORY_KARMA = 4; // the most you can gain or lose from territory
+const TERRITORY_LEAD = 100; // how many points ahead you need to be to get all of it
 
 const NOTHING_SELECTED = { id: "none" };
 const TURN_DEFAULT = { side: PLAYER, points: POINTS_PER_TURN, peace: true };
@@ -39,6 +40,7 @@ const toLookup = (tiles) => Object.fromEntries(tiles.map((tile) => [tile, true])
 
 const playSfx = (src, onDone) => {
     const sfx = new Audio(src);
+    sfx.volume = getVolume("effects");
     sfx.addEventListener('ended', onDone, { once: true });
     sfx.play().catch(onDone); // if the sound can't play, still finish the action
 };
@@ -72,8 +74,11 @@ export function GameProvider({ children }) {
     const boardAvailable = isMineSelected && canAfford(moveAction) ? toLookup(getCardMovement(selected)) : {};
     const boardTargets = isMineSelected && canAfford("attack") ? toLookup(getCardTargets(selected)) : {};
 
-    const territory = useMemo(() => getTerritory(board), [board]);
     const tints = useMemo(() => getTints(board), [board]);
+    const territory = useMemo(() => getTerritory(tints), [tints]);
+    const marks = useMemo(() => getMarks(board, turn.side), [board, turn.side]);
+
+    const troops = { blue: getTroopCount(board, "blue"), red: getTroopCount(board, "red") };
 
     // ----- resources and karma -----
 
@@ -96,7 +101,7 @@ export function GameProvider({ children }) {
     /** what the current side's karma changes by when their turn ends */
     const forecast = useMemo(() => {
         const { side } = turn;
-        const lead = (territory[side] - territory[getOtherSide(side)]) / tileCount;
+        const lead = clamp((territory[side] - territory[getOtherSide(side)]) / TERRITORY_LEAD, -1, 1);
 
         const fromTerritory = Math.round(lead * TERRITORY_KARMA);
         const fromRoll = getKarmaRoll(resources[side].karma, karmaLuck);
@@ -172,28 +177,27 @@ export function GameProvider({ children }) {
         });
     };
 
-    const canConsume = (type) => (
-        isPlayerTurn && selected.index && canAfford("consume") && resources[PLAYER].karma >= KARMA_COST[type]
+    const canConsume = (type, card) => (
+        !!card.index && canAfford("consume") && resources[turn.side].karma >= KARMA_COST[type]
     );
 
-    /** takes the selected card's soul or blood, pays for it and locks its tile */
-    const consumeSelected = (type) => {
-        const amount = selected.stats[type];
-        changeResources(PLAYER, (current) => ({
-            [type]: Math.min(current[type] + amount, RESOURCE_MAX),
+    /** takes the card's soul or blood, pays for it and locks its tile */
+    const consume = (type, card) => {
+        changeResources(turn.side, (current) => ({
+            [type]: Math.min(current[type] + card.stats[type], RESOURCE_MAX),
             karma: current.karma - KARMA_COST[type],
         }));
         spendPoints("consume", { breaksPeace: true });
-        lockedTiles.current.add(selected.index);
+        lockedTiles.current.add(card.index);
         setSelected(NOTHING_SELECTED);
     };
 
-    const sacrifice = () => {
-        if (!canConsume("blood")) return;
-        const { index } = selected;
-        const endAnimation = Animations.sacrifice.begin(selected);
+    const sacrifice = (card) => {
+        if (!canConsume("blood", card)) return;
+        const { index } = card;
+        const endAnimation = Animations.sacrifice.begin(card);
 
-        consumeSelected("blood");
+        consume("blood", card);
         playSfx(SACRIFICE, () => {
             endAnimation();
             removeFromBoard(index);
@@ -201,13 +205,13 @@ export function GameProvider({ children }) {
         });
     };
 
-    const sunder = () => {
-        if (!canConsume("soul")) return;
-        const { index } = selected;
-        const revealTile = Animations.sunder.begin(selected);
+    const sunder = (card) => {
+        if (!canConsume("soul", card)) return;
+        const { index } = card;
+        const revealTile = Animations.sunder.begin(card);
         if (!revealTile) return;
 
-        consumeSelected("soul");
+        consume("soul", card);
         playSfx(SUNDER, () => {
             removeFromBoard(index);
             // give React time to render the empty tile
@@ -221,38 +225,39 @@ export function GameProvider({ children }) {
     // ----- summon, imbue and enchant -----
 
     /** type is "blood" or "soul" */
-    const canSummon = (type) => (
-        isPlayerTurn && canAfford("summon") && resources[PLAYER][type] >= RESOURCE_MAX && hands[PLAYER].length < HAND_MAX
-    );
+    const canSummon = (type) => {
+        const { side } = turn;
+        return canAfford("summon") && resources[side][type] >= RESOURCE_MAX && hands[side].length < HAND_MAX;
+    };
 
-    /** spends the full bar and puts the summon in your hand */
+    /** spends the full bar and puts the summon in the hand */
     const summon = (type) => {
         if (!canSummon(type)) return;
-        const card = createCard(PLAYER, getSummonKey(type, resources[PLAYER].karma));
-        setHands(prev => ({ ...prev, [PLAYER]: [card, ...prev[PLAYER]] }));
-        changeResources(PLAYER, () => ({ [type]: 0 }));
+        const { side } = turn;
+        const card = createCard(side, getSummonKey(type, resources[side].karma));
+        setHands(prev => ({ ...prev, [side]: [card, ...prev[side]] }));
+        changeResources(side, () => ({ [type]: 0 }));
         spendPoints("summon");
     };
 
-    /** needs one of your cards selected on the board, and some of the resource to spend */
-    const canUpgrade = (action, type) => (
-        isPlayerTurn && isMineSelected && !!selected.index && canAfford(action) && resources[PLAYER][type] > 0
+    /** the card has to be on the board and yours, with some of the resource to spend */
+    const canUpgrade = (action, type, card) => (
+        !!card.index && card.side === turn.side && canAfford(action) && resources[turn.side][type] > 0
     );
-    const canImbue = canUpgrade("imbue", "blood");
-    const canEnchant = canUpgrade("enchant", "soul");
 
-    /** spends all of the resource on the selected card */
-    const upgradeSelected = (action, type, getUpgraded) => {
-        const { index } = selected;
-        const upgraded = getUpgraded(board[index], resources[PLAYER][type], resources[PLAYER].karma);
-        setBoard(prev => ({ ...prev, [index]: upgraded }));
-        changeResources(PLAYER, () => ({ [type]: 0 }));
+    /** spends all of the resource on the card */
+    const upgrade = (action, type, card, getUpgraded) => {
+        if (!canUpgrade(action, type, card)) return;
+        const { side } = turn;
+        const upgraded = getUpgraded(board[card.index], resources[side][type], resources[side].karma);
+        setBoard(prev => ({ ...prev, [card.index]: upgraded }));
+        changeResources(side, () => ({ [type]: 0 }));
         spendPoints(action);
         setSelected(NOTHING_SELECTED);
     };
 
-    const imbue = () => { if (canImbue) upgradeSelected("imbue", "blood", imbueCard); };
-    const enchant = () => { if (canEnchant) upgradeSelected("enchant", "soul", enchantCard); };
+    const imbue = (card) => upgrade("imbue", "blood", card, imbueCard);
+    const enchant = (card) => upgrade("enchant", "soul", card, enchantCard);
 
     // ----- your clicks -----
 
@@ -281,16 +286,22 @@ export function GameProvider({ children }) {
             if (lockedTiles.current.size > 0) return; // wait for sunder and sacrifice to finish
             clearInterval(timer);
 
-            const action = getEnemyAction({ board, hand: hands[ENEMY], points: turn.points });
-            if (!action) endTurn();
-            else if (action.type === "attack") attack(action.from, action.to);
-            else if (action.type === "place") place(action.card, action.to);
-            else if (action.type === "move") move(action.card, action.to);
-            else if (action.type === "draw") draw();
+            const action = getEnemyAction({ board, hand: hands[ENEMY], turn, resources: resources[ENEMY] });
+            if (!action) return endTurn();
+            const { type, card, to, resource } = action;
+            if (type === "attack") attack(card.index, to);
+            if (type === "place") place(card, to);
+            if (type === "move") move(card, to);
+            if (type === "draw") draw();
+            if (type === "summon") summon(resource);
+            if (type === "imbue") imbue(card);
+            if (type === "enchant") enchant(card);
+            if (type === "sunder") sunder(card);
+            if (type === "sacrifice") sacrifice(card);
         }, ENEMY_DELAY);
 
         return () => clearInterval(timer);
-    }, [turn, board, hands, forecast]);
+    }, [turn, board, hands, resources, forecast]);
 
     const value = {
         boardSize,
@@ -299,6 +310,9 @@ export function GameProvider({ children }) {
         boardTargets,
         territory,
         tints,
+        marks,
+        troops,
+        troopsMax: TROOPS_MAX,
         forecast,
         hand: hands[PLAYER],
         enemyHand: hands[ENEMY],
@@ -310,16 +324,17 @@ export function GameProvider({ children }) {
         getCardTargets,
         getCardControl,
         select,
+        canSummon: (type) => isPlayerTurn && canSummon(type),
+        canImbue: isPlayerTurn && canUpgrade("imbue", "blood", selected),
+        canEnchant: isPlayerTurn && canUpgrade("enchant", "soul", selected),
+        // the buttons, they only work on your turn
         draw: () => { if (isPlayerTurn) draw(); },
         endTurn: () => { if (isPlayerTurn) endTurn(); },
-        sunder,
-        sacrifice,
-        canSummon,
-        summon,
-        canImbue,
-        imbue,
-        canEnchant,
-        enchant,
+        sunder: () => { if (isPlayerTurn) sunder(selected); },
+        sacrifice: () => { if (isPlayerTurn) sacrifice(selected); },
+        summon: (type) => { if (isPlayerTurn) summon(type); },
+        imbue: () => { if (isPlayerTurn) imbue(selected); },
+        enchant: () => { if (isPlayerTurn) enchant(selected); },
     };
 
     return (
