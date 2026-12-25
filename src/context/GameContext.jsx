@@ -4,9 +4,9 @@ import SACRIFICE from '../assets/sacrifice.mp3';
 import Animations from './Animations';
 import { getEnemyAction } from './enemyAI';
 import {
-    boardSize, tileCount, HAND_MAX, CARDS_PER_DRAW, POINTS_PER_TURN, POINT_COST,
+    boardSize, tileCount, HAND_MAX, CARDS_PER_DRAW, POINTS_PER_TURN, POINT_COST, RESOURCE_MAX, KARMA_MAX,
     clamp, createCard, getOtherSide, getMovement, getTargets, getControl, getTerritory, getTints,
-    resolveAttack, regenerate, exhaust,
+    resolveAttack, regenerate, exhaust, getSummonKey, imbueCard, enchantCard,
 } from './rules';
 
 const GameContext = createContext(null);
@@ -17,11 +17,9 @@ const PLAYER = "blue";
 const ENEMY = "red";
 const ENEMY_DELAY = 700; // ms between enemy actions
 
-const RESOURCE_MAX = 10;
-const KARMA_MAX = 100;
 const KARMA_COST = { blood: 10, soul: 20 };
-const PEACE_KARMA = 10;
-const TERRITORY_KARMA = 10; // gained at full control, lost if the enemy has it
+const PEACE_KARMA = 5;
+const TERRITORY_KARMA = 4; // gained at full control, lost if the enemy has it
 
 const NOTHING_SELECTED = { id: "none" };
 const TURN_DEFAULT = { side: PLAYER, points: POINTS_PER_TURN, peace: true };
@@ -29,10 +27,10 @@ const RESOURCES_DEFAULT = { soul: 0, blood: 0, karma: 100 };
 
 // ---------- helpers ----------
 
-/** luck is 0 to 1. Rolls 1-3 at 10 karma, 5-10 at 80, 6-12 at 100 */
+/** luck is 0 to 1. Rolls 0-1 at 10 karma, 1-2 at 50, 1-3 at 80, 1-4 at 100 */
 const getKarmaRoll = (karma, luck) => {
-    const min = Math.max(1, Math.round(karma / 16));
-    const max = 2 + Math.round(karma / 10);
+    const min = karma >= 40 ? 1 : 0;
+    const max = 1 + Math.round(karma / 35);
     return min + Math.floor(luck * (max - min + 1));
 };
 
@@ -220,6 +218,42 @@ export function GameProvider({ children }) {
         });
     };
 
+    // ----- summon, imbue and enchant -----
+
+    /** type is "blood" or "soul" */
+    const canSummon = (type) => (
+        isPlayerTurn && canAfford("summon") && resources[PLAYER][type] >= RESOURCE_MAX && hands[PLAYER].length < HAND_MAX
+    );
+
+    /** spends the full bar and puts the summon in your hand */
+    const summon = (type) => {
+        if (!canSummon(type)) return;
+        const card = createCard(PLAYER, getSummonKey(type, resources[PLAYER].karma));
+        setHands(prev => ({ ...prev, [PLAYER]: [card, ...prev[PLAYER]] }));
+        changeResources(PLAYER, () => ({ [type]: 0 }));
+        spendPoints("summon");
+    };
+
+    /** needs one of your cards selected on the board, and some of the resource to spend */
+    const canUpgrade = (action, type) => (
+        isPlayerTurn && isMineSelected && !!selected.index && canAfford(action) && resources[PLAYER][type] > 0
+    );
+    const canImbue = canUpgrade("imbue", "blood");
+    const canEnchant = canUpgrade("enchant", "soul");
+
+    /** spends all of the resource on the selected card */
+    const upgradeSelected = (action, type, getUpgraded) => {
+        const { index } = selected;
+        const upgraded = getUpgraded(board[index], resources[PLAYER][type], resources[PLAYER].karma);
+        setBoard(prev => ({ ...prev, [index]: upgraded }));
+        changeResources(PLAYER, () => ({ [type]: 0 }));
+        spendPoints(action);
+        setSelected(NOTHING_SELECTED);
+    };
+
+    const imbue = () => { if (canImbue) upgradeSelected("imbue", "blood", imbueCard); };
+    const enchant = () => { if (canEnchant) upgradeSelected("enchant", "soul", enchantCard); };
+
     // ----- your clicks -----
 
     const select = (index, card) => {
@@ -280,6 +314,12 @@ export function GameProvider({ children }) {
         endTurn: () => { if (isPlayerTurn) endTurn(); },
         sunder,
         sacrifice,
+        canSummon,
+        summon,
+        canImbue,
+        imbue,
+        canEnchant,
+        enchant,
     };
 
     return (

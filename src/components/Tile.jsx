@@ -10,7 +10,7 @@ import bactive from "../assets/tileborder-openbottom.png"
 import binactive from "../assets/thinborder-in.png"
 import { CARDS } from '../cards'
 import { useGame } from '../context/GameContext'
-import { AFFLICTIONS } from '../effects'
+import { AFFLICTIONS, TRAITS } from '../effects'
 
 const inners = {
     0: in1,
@@ -56,8 +56,9 @@ function Tile(props) {
     })();
 
     const traitsElement = (() => {
-        if (!body) return <></>
-        
+        if (!body) return <></>;
+        if (body.traits.length === 0) return <></>;
+        return <div className="card-bot-right card-bot-bot">{body.traits.map(v => TRAITS[v].symbol + " ")}</div>
     })();
 
     return (
@@ -68,7 +69,7 @@ function Tile(props) {
                 ${ctx.boardAvailable[props.index] ? 'available' : ''}
                 ${ctx.boardTargets[props.index] ? 'target' : ''}
                 ${body?.side === 'red' ? 'enemy' : ''}
-                ${ctx.tints[props.index] ?? ''}
+                ${!body ? (ctx.tints[props.index] ?? '') : ''}
             `
             } 
             onClick={
@@ -106,7 +107,7 @@ function Tile(props) {
                                         <div key={stat} className={`bars ${stat}`}>
                                             {
                                                 Array.from({ length: body.stats[stat] }, (_, i) => (
-                                                    <div key={i} className="bar" style={{height: `calc(100% / ${CARDS[body.key][stat]})`}}></div>
+                                                    <div key={i} className="bar" style={{height: `calc(100% / ${Math.max(body.stats[stat], CARDS[body.key][stat])})`}}></div>
                                                 ))
                                             }
                                         </div>

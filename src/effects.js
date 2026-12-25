@@ -1,7 +1,21 @@
 
 
 const TRAITS = {
-
+    "recovery": {
+        name: "Recovery",
+        description: "Regains 2 shield and blood per turn instead of 1",
+        symbol: "+"
+    },
+    "recovery2": {
+        name: "Recovery II",
+        description: "Regains 3 shield and blood per turn instead of 1",
+        symbol: "++"
+    },
+    "preservation": {
+        name: "Preservation",
+        description: "Survives one killing blow with 1 defense",
+        symbol: "✝"
+    },
     // ...
 };
 const AFFLICTIONS = {
@@ -21,4 +35,4 @@ const AFFLICTIONS = {
 export {
     TRAITS,
     AFFLICTIONS
-}
+}

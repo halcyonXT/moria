@@ -102,12 +102,29 @@
 
 .top-actions {
     border-style: solid;
-    border-width: calc(var(--au) * 4);
+    border-width: calc(var(--au) * 6);
     border-image-source: url('../assets/button-border.png');
-    border-image-slice: 90;
+    border-image-slice: 40;
     background: black;
     font-size: calc(16 * var(--au));
     color: #CCC;
+}
+
+.slim-actions {
+    aspect-ratio: 325 / 85 !important;
+    font-size: calc(12 * var(--au));
+}
+
+.tooltip {
+    position: fixed;
+    z-index: 99999999;
+    max-width: 260px;
+    padding: 8px 12px;
+    background: black;
+    color: #CCC;
+    outline: 1px solid rgb(66, 66, 66);
+    white-space: pre-line; /* \n makes a new line */
+    pointer-events: none;
 }
 
 .top-actions:hover {

@@ -2,6 +2,7 @@ import React from 'react'
 import "./Spiel.css"
 import Tile from './Tile.jsx';
 import { useGame } from '../context/GameContext.jsx'
+import { createTooltip, destroyTooltip } from '../tooltip'
 import bloodbar0 from "../assets/FRAME FRAME/0.png"
 import bloodbar1 from "../assets/FRAME FRAME/1.png"
 import bloodbar2 from "../assets/FRAME FRAME/2.png"
@@ -124,10 +125,18 @@ function Spiel(props) {
             </div>
             <br/>
             <div className="spiel-under">
-                <button className="spiel-actions top-actions" style={{opacity: game.turn.points < 1 ? 0.5 : 1}} onClick={drawCardHandler}>Draw</button>
+                <button className="spiel-actions top-actions" style={{opacity: game.turn.points < 1 ? 0.5 : 1}}
+                    onClick={drawCardHandler}
+                    onMouseMove={(e) => createTooltip(e.clientX, e.clientY, "hello")}
+                    onMouseLeave={destroyTooltip}
+                >Draw</button>
                 <button className="spiel-actions top-actions" onClick={game.endTurn}>End Turn ({game.turn.points})</button>
                 <button className="spiel-actions action-sunder" onClick={game.sunder}>Sunder</button>
                 <button className="spiel-actions action-sacrifice" onClick={game.sacrifice}>Sacrifice</button>
+                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canSummon("blood") ? 1 : 0.5}} onClick={() => game.summon("blood")}>Summon Blood</button>
+                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canSummon("soul") ? 1 : 0.5}} onClick={() => game.summon("soul")}>Summon Soul</button>
+                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canImbue ? 1 : 0.5}} onClick={game.imbue}>Imbue</button>
+                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canEnchant ? 1 : 0.5}} onClick={game.enchant}>Enchant</button>
                 <div className='rbar bar-blood'>
                     <div className='border-blood-under'></div>
                     <div className='border-blood' style={{backgroundImage: `url(${BLOOD_BARS[game.blood]})`}}></div>

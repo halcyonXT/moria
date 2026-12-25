@@ -13,6 +13,9 @@
     --grid-r: 14;
     --grid-g: 14;
     --grid-b: 14;
+    --tint: ; /* empty on purpose, the range and control classes fill it in */
+    --glow: 4; /* how bright a tile gets when a card can move there */
+    filter: var(--tint);
     box-sizing: border-box;
     /*border: calc(var(--au) * 2) solid var(--inactive);*/
     aspect-ratio: 1 / 1 !important;
@@ -77,45 +80,39 @@
 }
 
 .tile.available {
-    filter: brightness(4);
+    filter: var(--tint) brightness(var(--glow));
 }
 
+/* tinted tiles are already lighter, so they need less glow */
+.tile[class*="range-"], .tile[class*="control-"] {
+    --glow: 1.9;
+}
+
+/* the contrast lifts black to a dark gray, because sepia can't color pure black */
 /* in range of a troop */
 .tile.range-blue {
-    --grid-r: 18;
-    --grid-g: 34;
-    --grid-b: 120;
+    --tint: grayscale(1) contrast(0.88) sepia(1) saturate(7) hue-rotate(185deg);
 }
 
 .tile.range-red {
-    --grid-r: 80;
-    --grid-g: 14;
-    --grid-b: 14;
+    --tint: grayscale(1) contrast(0.88) sepia(1) saturate(7) hue-rotate(-38deg);
 }
 
 .tile.range-purple {
-    --grid-r: 80;
-    --grid-g: 14;
-    --grid-b: 110;
+    --tint: grayscale(1) contrast(0.88) sepia(1) saturate(7) hue-rotate(235deg);
 }
 
 /* controlled by a troop */
 .tile.control-blue {
-    --grid-r: 24;
-    --grid-g: 70;
-    --grid-b: 230;
+    --tint: grayscale(1) contrast(0.72) sepia(1) saturate(8) hue-rotate(185deg);
 }
 
 .tile.control-red {
-    --grid-r: 230;
-    --grid-g: 24;
-    --grid-b: 24;
+    --tint: grayscale(1) contrast(0.72) sepia(1) saturate(8) hue-rotate(-38deg);
 }
 
 .tile.control-purple {
-    --grid-r: 170;
-    --grid-g: 24;
-    --grid-b: 230;
+    --tint: grayscale(1) contrast(0.72) sepia(1) saturate(8) hue-rotate(235deg);
 }
 
 .tile.enemy {
@@ -175,7 +172,6 @@
     height: 100%;
     width: 100%;
     object-fit: contain;
-    mix-blend-mode: lighten; /* lets the grid show through */
 }
 
 .card-wrapper {
@@ -486,4 +482,17 @@
     left: 40%;
     bottom: 28%;
     z-index: 10;
+}
+
+.card-bot-right.card-bot-bot {
+    width: max-content;
+    height: max-content;
+    top: 20%;
+    right: 6%;
+    bottom: unset;
+    padding: 0;
+    z-index: 10;
+    background: none;
+    outline: none;
+    text-shadow: 0 0 calc(var(--au) * 2) black, 0 0 calc(var(--au) * 2) black;
 }
