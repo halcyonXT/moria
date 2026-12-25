@@ -68,6 +68,7 @@ function Tile(props) {
                 ${ctx.boardAvailable[props.index] ? 'available' : ''}
                 ${ctx.boardTargets[props.index] ? 'target' : ''}
                 ${body?.side === 'red' ? 'enemy' : ''}
+                ${ctx.tints[props.index] ?? ''}
             `
             } 
             onClick={

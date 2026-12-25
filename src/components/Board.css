@@ -12,7 +12,7 @@
 .tile {
     --grid-r: 14;
     --grid-g: 14;
-    --grid-b: 30;
+    --grid-b: 14;
     box-sizing: border-box;
     /*border: calc(var(--au) * 2) solid var(--inactive);*/
     aspect-ratio: 1 / 1 !important;
@@ -80,6 +80,44 @@
     filter: brightness(4);
 }
 
+/* in range of a troop */
+.tile.range-blue {
+    --grid-r: 18;
+    --grid-g: 34;
+    --grid-b: 120;
+}
+
+.tile.range-red {
+    --grid-r: 80;
+    --grid-g: 14;
+    --grid-b: 14;
+}
+
+.tile.range-purple {
+    --grid-r: 80;
+    --grid-g: 14;
+    --grid-b: 110;
+}
+
+/* controlled by a troop */
+.tile.control-blue {
+    --grid-r: 24;
+    --grid-g: 70;
+    --grid-b: 230;
+}
+
+.tile.control-red {
+    --grid-r: 230;
+    --grid-g: 24;
+    --grid-b: 24;
+}
+
+.tile.control-purple {
+    --grid-r: 170;
+    --grid-g: 24;
+    --grid-b: 230;
+}
+
 .tile.enemy {
     background-color: rgb(110 0 0 / 0.55);
 }
@@ -137,6 +175,7 @@
     height: 100%;
     width: 100%;
     object-fit: contain;
+    mix-blend-mode: lighten; /* lets the grid show through */
 }
 
 .card-wrapper {

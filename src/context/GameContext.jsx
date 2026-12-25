@@ -5,8 +5,8 @@ import Animations from './Animations';
 import { getEnemyAction } from './enemyAI';
 import {
     boardSize, tileCount, HAND_MAX, CARDS_PER_DRAW, POINTS_PER_TURN, POINT_COST,
-    clamp, createCard, getOtherSide, getMovement, getTargets, getControl, getTerritory,
-    resolveAttack, regenerate,
+    clamp, createCard, getOtherSide, getMovement, getTargets, getControl, getTerritory, getTints,
+    resolveAttack, regenerate, exhaust,
 } from './rules';
 
 const GameContext = createContext(null);
@@ -75,6 +75,7 @@ export function GameProvider({ children }) {
     const boardTargets = isMineSelected && canAfford("attack") ? toLookup(getCardTargets(selected)) : {};
 
     const territory = useMemo(() => getTerritory(board), [board]);
+    const tints = useMemo(() => getTints(board), [board]);
 
     // ----- resources and karma -----
 
@@ -126,17 +127,13 @@ export function GameProvider({ children }) {
 
     const place = (card, to) => {
         setHands(prev => ({ ...prev, [card.side]: prev[card.side].filter(({ id }) => id !== card.id) }));
-        setBoard(prev => ({ ...prev, [to]: { ...card, index: to } }));
+        setBoard(prev => ({ ...prev, [to]: exhaust({ ...card, index: to }) }));
         spendPoints("place");
     };
 
     const move = (card, to) => {
         setBoard(prev => {
-            const moving = prev[card.index];
-            const next = {
-                ...prev,
-                [to]: { ...moving, index: to, afflictions: [...moving.afflictions, "exhausted"] },
-            };
+            const next = { ...prev, [to]: exhaust({ ...prev[card.index], index: to }) };
             delete next[card.index];
             return next;
         });
@@ -267,6 +264,7 @@ export function GameProvider({ children }) {
         boardAvailable,
         boardTargets,
         territory,
+        tints,
         forecast,
         hand: hands[PLAYER],
         enemyHand: hands[ENEMY],

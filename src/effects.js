@@ -7,7 +7,7 @@ const TRAITS = {
 const AFFLICTIONS = {
     "exhausted": {
         name: "Exhausted",
-        description: "This card is unable to move",
+        description: "This card is unable to move or attack this turn",
         symbol: "⤩"
     },
     "wounded": {
@@ -21,4 +21,4 @@ const AFFLICTIONS = {
 export {
     TRAITS,
     AFFLICTIONS
-}
+}

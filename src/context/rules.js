@@ -31,6 +31,10 @@ export const getOtherSide = (side) => side === "blue" ? "red" : "blue";
 
 export const isHollow = (card) => HOLLOWS.includes(card.key);
 
+export const isExhausted = (card) => card.afflictions.includes("exhausted");
+
+export const exhaust = (card) => ({ ...card, afflictions: [...card.afflictions, "exhausted"] });
+
 export const getHealth = ({ stats }) => stats.defense + stats.blood + stats.soul;
 
 const getRow = (tile) => Math.floor((tile - 1) / boardSize);
@@ -91,7 +95,7 @@ const getPlacementTiles = (card, board) => {
 
 /** every tile the card can go to: its moves if it's on the board, its placements if it's in hand */
 export const getMovement = (card, board) => {
-    if (card.afflictions.includes("exhausted")) return [];
+    if (isExhausted(card)) return [];
     if (!card.index) return getPlacementTiles(card, board);
 
     const tiles = [];
@@ -104,7 +108,7 @@ export const getMovement = (card, board) => {
 
 /** every tile with an enemy the card can attack */
 export const getTargets = (card, board) => {
-    if (!card.index || !card.stats.attack) return [];
+    if (!card.index || !card.stats.attack || isExhausted(card)) return [];
 
     const tiles = [];
     walkRange(card, (tile) => {
@@ -148,13 +152,36 @@ export const getTerritory = (board) => {
     return territory;
 };
 
+/** class name for every tinted tile, for example { 41: "control-blue", 50: "range-purple" } */
+export const getTints = (board) => {
+    let range = { blue: {}, red: {} };
+    let control = { blue: {}, red: {} };
+    for (let card of Object.values(board)) {
+        walkRange(card, (tile) => {
+            range[card.side][tile] = true;
+            if (board[tile]) return isHollow(card); // only Hollows reach past the first card
+        });
+        for (let tile of getControl(card)) control[card.side][tile] = true;
+    }
+
+    let outp = {};
+    for (let i = 1; i <= tileCount; i++) {
+        const isControlled = control.blue[i] || control.red[i];
+        const { blue, red } = isControlled ? control : range; // control wins over range
+        if (!blue[i] && !red[i]) continue;
+        const color = (blue[i] && red[i]) ? "purple" : (blue[i] ? "blue" : "red");
+        outp[i] = `${isControlled ? "control" : "range"}-${color}`;
+    }
+    return outp;
+};
+
 // ---------- combat ----------
 
 /** returns the new board, and the blood and soul left over for the attacker's player */
 export const resolveAttack = (board, from, to) => {
     const attacker = board[from];
     const target = board[to];
-    const next = { ...board };
+    const next = { ...board, [from]: exhaust(attacker) };
 
     // defense takes the hit first, then blood, then soul
     const stats = { ...target.stats };
