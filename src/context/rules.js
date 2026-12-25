@@ -8,33 +8,60 @@ export const tileCount = boardSize * boardSize; // tiles are indexed 1 to 81
 export const HAND_MAX = 6;
 export const TROOPS_MAX = 8; // per side, on the board
 export const CARDS_PER_DRAW = 2;
-export const POINTS_PER_TURN = 3;
+export const POINTS_PER_TURN = 4;
 export const POINT_COST = { draw: 1, place: 1, move: 0.5, attack: 1, consume: 1, summon: 1, imbue: 1, enchant: 1 };
 
 export const RESOURCE_MAX = 10;
 export const KARMA_MAX = 100;
-export const KARMA_COST = { blood: 10, soul: 20 }; // blood is sacrifice, soul is sunder
+export const KARMA_START = 70;
+export const KARMA_COST = { blood: 15, soul: 20 }; // blood is sacrifice, soul is sunder
+export const ATTACK_KARMA = 2; // every attack
+export const KILL_KARMA = 3; // on top of that, if it kills
+const PEACE_KARMA = 3;
+export const LEFTOVER_KARMA = 2; // for every point you didn't spend
+const TERRITORY_KARMA = 3; // the most you can gain or lose from territory
+const TERRITORY_LEAD = 100; // how many points ahead you need to be to get all of it
 
-// strongest first, high karma summons from the start of the list
+// hold this much of all the territory points for this many of your turns in a row and you win
+export const DOMINION_SHARE = 0.6;
+export const DOMINION_TURNS = 4;
+const DOMINION_POINTS = 60; // so one card on an empty board doesn't count
+const GRACE_TURNS = 4; // each side gets this many turns to set up before anyone can win
+
+export const RANGE_FALLOFF = 0.2; // damage lost for every tile after the first
+
+// strongest first, high karma leans towards the start of the list
 const SUMMONS = {
-    soul: ["magistrate", "jenstrinity", "wraith", "xix"], // Pike, Jen, Ashkarai, XIX
-    blood: ["raziel", "bbiron", "sever", "blaspheme"], // Raziel, Iron, Sever, Azar
+    soul: ["magistrate", "jenstrinity", "soulaegis", "soulexecutioner", "wraith", "souloracle", "xix"],
+    blood: ["raziel", "bloodcolossus", "bbiron", "bloodreaper", "sever", "bloodsiege", "blaspheme"],
 };
+const SUMMON_SPREAD = 0.38; // higher is more random, close to 0 always gives what your karma deserves
 
-// strongest first, power is how good the enchant has to be to give it
-const BLESSINGS = [
-    { key: "preservation", power: 0.7 },
-    { key: "recovery2", power: 0.4 },
-    { key: "recovery", power: 0.15 },
+// they show up on their own, the lower your karma the more often. "karma" is the most you can have for it to come
+const HOLLOW_VISITS = [
+    { karma: 20, keys: ["despot"] },
+    { karma: 40, keys: ["penance"] },
+    { karma: 60, keys: ["apparition"] },
+    { karma: 80, keys: ["owl", "excess"] },
+    { karma: 100, keys: ["peace"] },
 ];
+const HOLLOW_CHANCE = { calm: 0.05, cursed: 0.2 }; // at full karma and at none
+
+// every blessing in a group is equally likely, power is how good the enchant has to be for the group
+const BLESSINGS = [
+    { power: 0.5, keys: ["preservation", "zeal"] },
+    { power: 0.25, keys: ["recovery2", "retribution"] },
+    { power: 0.08, keys: ["recovery", "ward"] },
+];
+const RETRIBUTION_DAMAGE = 2;
 
 // every imbue point goes to a random one of these, so attack is the rarest
 const IMBUE_STATS = ["blood", "blood", "defense", "defense", "attack"];
 const MAX_STATS = { blood: "maxBlood", soul: "maxSoul", defense: "maxDefense" };
 
-const HOLLOWS = ["owl", "penance", "excess", "despot", "apparition"];
+const HOLLOWS = ["owl", "penance", "excess", "despot", "apparition", "peace"];
 const DAMAGE_ORDER = ["defense", "blood", "soul"];
-const TURN_AFFLICTIONS = ["wounded", "exhausted"]; // these clear when the card's side ends its turn
+const TURN_AFFLICTIONS = ["wounded", "exhausted", "winded"]; // these clear when the card's side ends its turn
 
 // purple tiles give both sides the same, so they cancel out
 const TERRITORY_POINTS = { control: 3, range: 2, contested: 1 };
@@ -55,11 +82,18 @@ export const isHollow = (card) => HOLLOWS.includes(card.key);
 
 export const isExhausted = (card) => card.afflictions.includes("exhausted");
 
-export const exhaust = (card) => ({ ...card, afflictions: [...card.afflictions, "exhausted"] });
+const afflict = (card, name) => ({ ...card, afflictions: [...new Set([...card.afflictions, name])] });
+
+export const exhaust = (card) => afflict(card, "exhausted");
+
+/** moving exhausts a card, but with zeal it can still attack */
+export const tireFromMoving = (card) => card.traits.includes("zeal") ? afflict(card, "winded") : exhaust(card);
+
+const pickRandom = (list) => list[~~(Math.random() * list.length)];
 
 export const getHealth = ({ stats }) => stats.defense + stats.blood + stats.soul;
 
-const getRow = (tile) => Math.floor((tile - 1) / boardSize);
+export const getRow = (tile) => Math.floor((tile - 1) / boardSize);
 const getCol = (tile) => (tile - 1) % boardSize;
 
 /** distance in steps, where a diagonal step counts as one */
@@ -106,21 +140,24 @@ const walkRange = ({ index, stats: { range } }, visit) => {
 
 export const getTroopCount = (board, side) => Object.values(board).filter((card) => card.side === side).length;
 
-// each side places cards on its own edge, as many rows deep as the card's range
+// each side places cards on its own edge, as many rows deep as the card's range, but never on enemy territory
 const getPlacementTiles = (card, board) => {
     if (getTroopCount(board, card.side) >= TROOPS_MAX) return [];
 
+    const tints = getTints(board);
+    const enemy = getOtherSide(card.side);
     const tiles = [];
     for (let tile = 1; tile <= tileCount; tile++) {
         const rowsFromEdge = card.side === "blue" ? boardSize - 1 - getRow(tile) : getRow(tile);
-        if (rowsFromEdge < card.stats.range && !board[tile]) tiles.push(tile);
+        if (rowsFromEdge >= card.stats.range || board[tile]) continue;
+        if (!tints[tile]?.endsWith(enemy)) tiles.push(tile); // purple is fine
     }
     return tiles;
 };
 
 /** every tile the card can go to: its moves if it's on the board, its placements if it's in hand */
 export const getMovement = (card, board) => {
-    if (isExhausted(card)) return [];
+    if (isExhausted(card) || card.afflictions.includes("winded")) return [];
     if (!card.index) return getPlacementTiles(card, board);
 
     const tiles = [];
@@ -147,13 +184,14 @@ export const getTargets = (card, board) => {
 
 // ---------- territory ----------
 
-/** every tile straight behind the card, back to its own edge of the board */
-export const getControl = (card) => {
+/** every tile straight behind the card, back to its own edge or to the first card in the way */
+export const getControl = (card, board) => {
     if (!card.index || isHollow(card)) return [];
 
     const tiles = [];
     const back = card.side === "blue" ? boardSize : -boardSize;
     for (let tile = card.index + back; tile >= 1 && tile <= tileCount; tile += back) {
+        if (board[tile]) break;
         tiles.push(tile);
     }
     return tiles;
@@ -168,7 +206,7 @@ export const getTints = (board) => {
             range[card.side][tile] = true;
             if (board[tile]) return isHollow(card); // only Hollows reach past the first card
         });
-        for (let tile of getControl(card)) control[card.side][tile] = true;
+        for (let tile of getControl(card, board)) control[card.side][tile] = true;
     }
 
     let outp = {};
@@ -197,13 +235,72 @@ export const getTerritory = (tints) => {
     return outp;
 };
 
+// ---------- karma ----------
+
+/** luck is 0 to 1. Fate pulls everyone to the middle: rolls 1 to 3 at no karma, -1 to 1 at 50, -3 to -1 at 100 */
+const getKarmaRoll = (karma, luck) => {
+    const middle = Math.round(2 - karma / 25);
+    return middle - 1 + Math.floor(luck * 3);
+};
+
+/** what a side's karma changes by when its turn ends, and where it comes from */
+export const getForecast = ({ side, territory, karma, luck, isPeaceful, points }) => {
+    const lead = clamp((territory[side] - territory[getOtherSide(side)]) / TERRITORY_LEAD, -1, 1);
+    const fromTerritory = Math.round(lead * TERRITORY_KARMA);
+    const fromRoll = getKarmaRoll(karma, luck);
+    const fromPeace = isPeaceful ? PEACE_KARMA : 0;
+    const fromLeftover = points * LEFTOVER_KARMA;
+    return {
+        side,
+        territory: fromTerritory,
+        roll: fromRoll,
+        peace: fromPeace,
+        leftover: fromLeftover,
+        total: fromTerritory + fromRoll + fromPeace + fromLeftover,
+    };
+};
+
+// ---------- winning ----------
+
+/** how much of all the territory points a side has, from 0 to 1 */
+export const getShare = (territory, side) => {
+    const total = territory.blue + territory.red;
+    return total ? territory[side] / total : 0.5;
+};
+
+export const isDominating = (territory, side) => (
+    getShare(territory, side) >= DOMINION_SHARE && territory[side] >= DOMINION_POINTS
+);
+
+/** how many turns in a row a side has held the board, counting the one it's ending now */
+export const getStreak = ({ territory, side, streak, turnsPlayed }) => (
+    turnsPlayed > GRACE_TURNS && isDominating(territory, side) ? streak + 1 : 0
+);
+
+/** checked when a side ends its turn, returns { side, reason } or null */
+export const getWinner = ({ board, side, streak, turnsPlayed }) => {
+    if (streak >= DOMINION_TURNS) return { side, reason: "dominion" };
+    // Hollows don't count, otherwise you'd have to chase them around forever
+    const hasTroops = Object.values(board).some((card) => card.side === side && !isHollow(card));
+    if (turnsPlayed > GRACE_TURNS && !hasTroops) return { side: getOtherSide(side), reason: "slaughter" };
+    return null;
+};
+
 // ---------- threats ----------
+
+/** attacks get weaker the further they go */
+export const getDamage = (attacker, target) => {
+    const tilesAfterFirst = getDistance(attacker.index, target.index) - 1;
+    let damage = attacker.stats.attack * (1 - RANGE_FALLOFF * tilesAfterFirst);
+    if (target.traits.includes("ward")) damage -= 1;
+    return Math.max(1, Math.round(damage));
+};
 
 /** every card that could get hit, as { tile: [damage, damage] } */
 export const getThreats = (attackers, board) => {
     let outp = {};
     for (let card of attackers) {
-        for (let tile of getTargets(card, board)) outp[tile] = [...(outp[tile] ?? []), card.stats.attack];
+        for (let tile of getTargets(card, board)) outp[tile] = [...(outp[tile] ?? []), getDamage(card, board[tile])];
     }
     return outp;
 };
@@ -213,7 +310,7 @@ export const getTurnDamage = (hits = []) => (
     [...hits].sort((a, b) => b - a).slice(0, POINTS_PER_TURN / POINT_COST.attack).reduce((total, n) => total + n, 0)
 );
 
-export const rest = (card) => ({ ...card, afflictions: card.afflictions.filter((name) => name !== "exhausted") });
+export const rest = (card) => ({ ...card, afflictions: card.afflictions.filter((name) => name !== "exhausted" && name !== "winded") });
 
 /** every card in range of an attack, as { tile: "hit" } or { tile: "deadly" } if it could die in one turn */
 export const getMarks = (board, turnSide) => {
@@ -228,31 +325,39 @@ export const getMarks = (board, turnSide) => {
 
 // ---------- combat ----------
 
-/** returns the new board, and the blood and soul left over for the attacker's player */
-export const resolveAttack = (board, from, to) => {
-    const attacker = board[from];
-    const target = board[to];
-    const next = { ...board, [from]: exhaust(attacker) };
-
-    // defense takes the hit first, then blood, then soul
-    const stats = { ...target.stats };
-    const lost = {};
-    let damage = attacker.stats.attack;
+/** defense takes the hit first, then blood, then soul. The card is null if it died */
+const takeDamage = (card, damage) => {
+    const stats = { ...card.stats };
+    let lost = {};
     for (const stat of DAMAGE_ORDER) {
         lost[stat] = Math.min(stats[stat], damage);
         stats[stat] -= lost[stat];
         damage -= lost[stat];
     }
 
-    const hurt = { ...target, stats };
-    if (getHealth(hurt) === 0 && hurt.traits.includes("preservation")) {
-        stats.defense = 1; // survives once, then the blessing is gone
-        hurt.traits = hurt.traits.filter((name) => name !== "preservation");
-    }
-    if (getHealth(hurt) === 0) {
-        delete next[to];
-    } else {
-        next[to] = { ...hurt, afflictions: [...new Set([...hurt.afflictions, "wounded"])] };
+    const hurt = afflict({ ...card, stats }, "wounded");
+    if (getHealth(hurt) > 0) return { card: hurt, lost };
+    if (!hurt.traits.includes("preservation")) return { card: null, lost };
+
+    stats.defense = 1; // survives once, then the blessing is gone
+    return { card: { ...hurt, traits: hurt.traits.filter((name) => name !== "preservation") }, lost };
+};
+
+/** returns the new board, the blood and soul left over for the attacker's player, and what happened */
+export const resolveAttack = (board, from, to) => {
+    const attacker = board[from];
+    const target = board[to];
+    const next = { ...board, [from]: exhaust(attacker) };
+
+    const damage = getDamage(attacker, target);
+    const { card: hurt, lost } = takeDamage(target, damage);
+    if (hurt) next[to] = hurt;
+    else delete next[to];
+
+    if (target.traits.includes("retribution")) {
+        const { card: punished } = takeDamage(next[from], RETRIBUTION_DAMAGE);
+        if (punished) next[from] = punished;
+        else delete next[from];
     }
 
     // lost blood and soul heal the attacker's side, nearest card first, ties are random
@@ -274,7 +379,7 @@ export const resolveAttack = (board, from, to) => {
         leftover[stat] = pool;
     }
 
-    return { board: next, leftover };
+    return { board: next, leftover, damage, isKill: !hurt };
 };
 
 /** how much shield and blood a card gets back every turn */
@@ -284,7 +389,7 @@ const getRegen = ({ traits }) => {
     return 1;
 };
 
-/** runs when a side's turn starts: its cards recover, and the other side's wounds and exhaustion clear */
+/** runs when a side's turn starts: its cards recover, and whatever only lasts a turn clears for the other side */
 export const regenerate = (board, side) => {
     const next = { ...board };
     for (const card of Object.values(board)) {
@@ -309,14 +414,46 @@ export const regenerate = (board, side) => {
     return next;
 };
 
-// ---------- summon, imbue and enchant ----------
+// ---------- summons and hollows ----------
 
-/** 100-76 karma gives the best summon, 75-51 the second, 50-26 the third, 25-0 the last */
-export const getSummonKey = (type, karma) => {
+/** high karma leans towards the strongest, but anything can answer */
+export const rollSummon = (type, karma) => {
     const pool = SUMMONS[type];
-    const step = KARMA_MAX / pool.length;
-    return pool[Math.min(Math.floor((KARMA_MAX - karma) / step), pool.length - 1)];
+    const deserved = 1 - karma / KARMA_MAX; // 0 is the start of the list, 1 is the end
+    const weights = pool.map((_, i) => Math.exp(-(((i / (pool.length - 1) - deserved) / SUMMON_SPREAD) ** 2)));
+
+    let roll = Math.random() * weights.reduce((total, n) => total + n, 0);
+    return pool.find((_, i) => (roll -= weights[i]) <= 0) ?? pool[0];
 };
+
+/** a summon needs room on your first row, that way any of them fits */
+export const canFitSummon = (board, side) => {
+    const smallest = { side, stats: { range: 1 }, afflictions: [], traits: [] };
+    return getMovement(smallest, board).length > 0;
+};
+
+/** maybe a Hollow visits at the start of a turn, returns it with the tile it picked, or null */
+export const rollHollow = (board, side, karma) => {
+    const chance = HOLLOW_CHANCE.cursed + (HOLLOW_CHANCE.calm - HOLLOW_CHANCE.cursed) * (karma / KARMA_MAX);
+    if (Math.random() >= chance || getTroopCount(board, side) >= TROOPS_MAX) return null;
+
+    // only one of each per side
+    const mine = Object.values(board).filter((card) => card.side === side).map((card) => card.key);
+    const { keys } = HOLLOW_VISITS.find((visit) => karma <= visit.karma);
+    const key = pickRandom(keys.filter((name) => !mine.includes(name)));
+
+    // they can appear anywhere that isn't enemy territory
+    const tints = getTints(board);
+    const tiles = [];
+    for (let tile = 1; tile <= tileCount; tile++) {
+        if (!board[tile] && !tints[tile]?.endsWith(getOtherSide(side))) tiles.push(tile);
+    }
+    const to = pickRandom(tiles);
+    if (!key || !to) return null;
+    return exhaust({ ...createCard(side, key), index: to });
+};
+
+// ---------- imbue and enchant ----------
 
 /** how much of the spent blood or soul is put to use: 10-20% at 0 karma, 50-100% at 100 karma */
 export const getYield = (karma, luck = Math.random()) => {
@@ -332,34 +469,36 @@ const raiseStat = (stats, stat, amount) => {
     return outp;
 };
 
-/** turns blood into permanent stats, always at least 1 */
+/** turns blood into permanent stats, always at least 1. Every imbue on the same card gives half of the last one */
 export const imbueCard = (card, blood, karma, rate = getYield(karma)) => {
-    const points = Math.max(1, Math.round(blood * rate));
+    const imbues = card.imbues ?? 0;
+    const points = Math.max(1, Math.round((blood * rate) / 2 ** imbues));
     // Hollows can't hold blood
     const pool = isHollow(card) ? IMBUE_STATS.filter((stat) => stat !== "blood") : IMBUE_STATS;
 
     let stats = card.stats;
-    for (let i = 0; i < points; i++) {
-        stats = raiseStat(stats, pool[~~(Math.random() * pool.length)], 1);
-    }
-    return { ...card, stats };
+    for (let i = 0; i < points; i++) stats = raiseStat(stats, pickRandom(pool), 1);
+    return { ...afflict(card, "overblooded"), stats, imbues: imbues + 1 };
 };
 
-/** gives the best blessing the card doesn't have yet, and refills lost soul or adds 1 defense */
+/** gives a blessing the card doesn't have yet, refills lost soul, and adds a bit of permanent soul */
 export const enchantCard = (card, soul, karma, rate = getYield(karma)) => {
     const power = (soul / RESOURCE_MAX) * rate;
     let traits = card.traits;
-    const blessing = BLESSINGS.find(({ key, power: needed }) => {
-        if (key === "recovery" && traits.includes("recovery2")) return false; // already has the better one
-        return power >= needed && !traits.includes(key);
-    });
-    if (blessing?.key === "recovery2") traits = traits.filter((name) => name !== "recovery");
-    if (blessing) traits = [...traits, blessing.key];
 
-    const refill = Math.min(soul, card.stats.maxSoul - card.stats.soul);
-    const stats = refill > 0
-        ? { ...card.stats, soul: card.stats.soul + refill }
-        : raiseStat(card.stats, "defense", 1);
+    for (let group of BLESSINGS) {
+        const keys = group.keys.filter((key) => !traits.includes(key) && !(key === "recovery" && traits.includes("recovery2")));
+        if (power < group.power || keys.length === 0) continue; // tries the next best group
+        const key = pickRandom(keys);
+        if (key === "recovery2") traits = traits.filter((name) => name !== "recovery");
+        traits = [...traits, key];
+        break;
+    }
+
+    const bonus = Math.max(1, Math.round((soul * rate) / 2));
+    // Hollows can't hold soul
+    let stats = raiseStat(card.stats, isHollow(card) ? "defense" : "soul", bonus);
+    stats = { ...stats, soul: Math.min(stats.soul + soul, stats.maxSoul) };
 
     return { ...card, traits, stats };
 };

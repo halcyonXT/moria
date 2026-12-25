@@ -1,21 +1,29 @@
 import {
-    HAND_MAX, KARMA_COST, KARMA_MAX, POINT_COST, RESOURCE_MAX, TROOPS_MAX,
-    enchantCard, exhaust, getDistance, getHealth, getMovement, getOtherSide, getTargets, getTerritory, getThreats,
-    getTints, getTurnDamage, getYield, imbueCard, resolveAttack, rest,
+    ATTACK_KARMA, boardSize, clamp, HAND_MAX, KARMA_COST, KARMA_MAX, KILL_KARMA, LEFTOVER_KARMA, POINT_COST, RESOURCE_MAX, TROOPS_MAX,
+    canFitSummon, enchantCard, exhaust, getDistance, getHealth, getMovement, getOtherSide, getRow, getTargets, getTerritory,
+    getThreats, getTints, getTurnDamage, getYield, imbueCard, isDominating, isHollow, resolveAttack, rest, tireFromMoving,
 } from './rules';
 
 // how the enemy thinks, change these to change its personality
-const CAUTION = 1.3; // how much it hates leaving cards where you can hit them
-const AGGRESSION = 0.35; // how much it likes having your cards in range
-const ADVANCE = 0.25; // how much it likes getting closer to you
+const CAUTION = 0.8; // how much it hates leaving cards where you can hit them
+const AGGRESSION = 0.7; // how much it likes having your cards in range
+const ADVANCE = 0.12; // how much it likes getting closer to you, for every point of attack the card has
 const TERRITORY = 0.05; // how much one territory point is worth
 const PEACE = 1.5; // how much it likes ending a turn without violence
-const KARMA_PRICE = 0.2; // how much one point of karma is worth
+const DOMINION = 5; // how much it cares about holding the board, more with every turn it was held
+const KARMA_PRICE = 0.25; // how much one point of karma is worth
 const SUMMON = 36; // how much it wants a summon
-const KARMA_RESERVE = 30; // never sunders or sacrifices below this
+const SACRIFICE = 0.6; // how much of that it feels when the blood and soul come from its own cards
+const KARMA_RESERVE = 35; // never sunders or sacrifices below this
 const MIN_GAIN = 0.75; // anything that helps less than this isn't worth doing
 
-const BLESSING_VALUE = { recovery: 3, recovery2: 6, preservation: 9 };
+const PATIENCE = 2; // calm turns before it starts getting bold
+const FULL_BOLDNESS = 7; // calm turns until it stops caring and just comes for you
+
+const BLESSING_VALUE = { recovery: 3, recovery2: 6, preservation: 9, ward: 4, retribution: 5, zeal: 5 };
+
+// it doesn't know who will answer, so it plans the landing with something average
+const SUMMON_GUESS = { attack: 6, defense: 6, soul: 4, blood: 4, range: 2 };
 
 const sum = (list) => list.reduce((total, n) => total + n, 0);
 
@@ -24,7 +32,7 @@ const getCards = (board, side) => Object.values(board).filter((card) => card.sid
 /** how much a card is worth, attack counts for more the further it reaches */
 const getValue = (card) => {
     const { attack, range } = card.stats;
-    return 2 + getHealth(card) + attack * (0.8 + 0.4 * range) + sum(card.traits.map((name) => BLESSING_VALUE[name]));
+    return 2 + getHealth(card) + attack * (0.9 + 0.3 * range) + sum(card.traits.map((name) => BLESSING_VALUE[name]));
 };
 
 /** what a card stands to lose from the hits it could take */
@@ -36,20 +44,30 @@ const getDanger = (card, hits = []) => {
     return card.traits.includes("preservation") ? value * 0.5 : value;
 };
 
+/** 0 is its normal careful self, 1 is after nobody attacked for a long time */
+const getBoldness = (calmTurns) => clamp((calmTurns - PATIENCE) / (FULL_BOLDNESS - PATIENCE), 0, 1);
+
+/** steps to the closest enemy, or to the other side's edge if there are none */
+const getStepsToGo = (card, theirs) => {
+    if (theirs.length) return Math.min(...theirs.map((other) => getDistance(card.index, other.index)));
+    return card.side === "red" ? boardSize - 1 - getRow(card.index) : getRow(card.index);
+};
+
 /** how good the board looks for a side, higher is better */
-const scoreBoard = (board, side) => {
+const scoreBoard = (board, side, { boldness, streaks }) => {
+    const caution = CAUTION * (1 - 0.85 * boldness);
     const mine = getCards(board, side);
     const theirs = getCards(board, getOtherSide(side));
     const threatsToMe = getThreats(theirs.map(rest), board);
     const threatsToThem = getThreats(mine.map(rest), board);
     const territory = getTerritory(getTints(board));
+    const enemy = getOtherSide(side);
 
-    let score = (territory[side] - territory[getOtherSide(side)]) * TERRITORY;
+    let score = (territory[side] - territory[enemy]) * TERRITORY;
+    if (isDominating(territory, side)) score += DOMINION * (1 + streaks[side]);
+    if (isDominating(territory, enemy)) score -= DOMINION * (1 + 2 * streaks[enemy]);
     for (let card of mine) {
-        score += getValue(card) - getDanger(card, threatsToMe[card.index]) * CAUTION;
-        if (theirs.length && card.stats.attack) {
-            score -= Math.min(...theirs.map((other) => getDistance(card.index, other.index))) * ADVANCE;
-        }
+        score += getValue(card) - getDanger(card, threatsToMe[card.index]) * caution;
     }
     for (let card of theirs) {
         score -= getValue(card) - getDanger(card, threatsToThem[card.index]) * AGGRESSION;
@@ -57,8 +75,8 @@ const scoreBoard = (board, side) => {
     return score;
 };
 
-/** what blood or soul is worth unspent, it climbs fast because a full bar is a summon, and karma makes that summon better */
-const getSavedValue = (amount, karma) => SUMMON * (amount / RESOURCE_MAX) ** 2 * (0.6 + 0.4 * karma / KARMA_MAX);
+/** what blood or soul is worth unspent, it climbs because a full bar is a summon, and karma makes that summon better */
+const getSavedValue = (amount, karma) => SUMMON * (amount / RESOURCE_MAX) ** 1.5 * (0.6 + 0.4 * karma / KARMA_MAX);
 
 const withCard = (board, card) => ({ ...board, [card.index]: card });
 
@@ -69,32 +87,41 @@ const withoutCard = (board, card) => {
 };
 
 /** every action the side can take right now, with how much better it makes things */
-const getOptions = ({ board, hand, turn, resources }) => {
+const getOptions = ({ board, hand, turn, resources, calmTurns = 0, streaks = { blue: 0, red: 0 } }) => {
     const { side, points, peace } = turn;
     const mine = getCards(board, side);
     const theirs = getCards(board, getOtherSide(side));
-    const now = scoreBoard(board, side);
+    // no point in running after Hollows, unless they're all that's left
+    const troops = theirs.filter((card) => !isHollow(card));
+    const prey = troops.length ? troops : theirs;
+    const boldness = getBoldness(calmTurns);
+    const mood = { boldness, streaks };
+    const now = scoreBoard(board, side, mood);
     const canAfford = (action) => points >= POINT_COST[action];
-    const getGain = (next) => scoreBoard(next, side) - now;
+    const getGain = (next) => scoreBoard(next, side, mood) - now;
     const isFull = mine.length >= TROOPS_MAX;
-    const violence = peace ? PEACE : 0; // only the first violent action of a turn costs peace
+    const violence = peace ? PEACE * (1 - boldness) : 0; // only the first violent action of a turn costs peace
 
     let options = [];
 
     if (canAfford("attack")) {
         for (let card of mine) {
             for (let to of getTargets(card, board)) {
-                const next = resolveAttack(board, card.index, to).board;
-                options.push({ type: "attack", card, to, gain: getGain(next) - violence });
+                const { board: next, isKill } = resolveAttack(board, card.index, to);
+                const karma = ATTACK_KARMA + (isKill ? KILL_KARMA : 0);
+                options.push({ type: "attack", card, to, gain: getGain(next) - violence - karma * KARMA_PRICE });
             }
         }
     }
 
     if (canAfford("move")) {
         for (let card of mine) {
+            const advance = ADVANCE * card.stats.attack * (1 + 2 * boldness); // strong cards shouldn't sit in a corner
             for (let to of getMovement(card, board)) {
-                const next = withCard(withoutCard(board, card), exhaust({ ...card, index: to }));
-                options.push({ type: "move", card, to, gain: getGain(next) });
+                const next = withCard(withoutCard(board, card), tireFromMoving({ ...card, index: to }));
+                // getting closer only counts for moves, otherwise killing the closest enemy would look bad
+                const closer = getStepsToGo(card, prey) - getStepsToGo({ ...card, index: to }, prey);
+                options.push({ type: "move", card, to, gain: getGain(next) + closer * advance });
             }
         }
     }
@@ -121,8 +148,12 @@ const getOptions = ({ board, hand, turn, resources }) => {
         const upgradeAction = resource === "blood" ? "imbue" : "enchant";
         const consumeAction = resource === "blood" ? "sacrifice" : "sunder";
 
-        if (canAfford("summon") && amount >= RESOURCE_MAX && hand.length < HAND_MAX) {
-            options.push({ type: "summon", resource, gain: 30 });
+        if (canAfford("summon") && amount >= RESOURCE_MAX && canFitSummon(board, side)) {
+            const guess = { side, index: null, traits: [], afflictions: [], stats: { ...SUMMON_GUESS, range: 1 } };
+            for (let to of getMovement(guess, board)) {
+                const landed = exhaust({ ...guess, index: to, stats: SUMMON_GUESS });
+                options.push({ type: "summon", resource, to, gain: 20 + getGain(withCard(board, landed)) });
+            }
         }
 
         if (canAfford(upgradeAction) && amount > 0) {
@@ -141,7 +172,7 @@ const getOptions = ({ board, hand, turn, resources }) => {
                 if (!card.stats[resource] && !replacement) continue;
                 const total = Math.min(amount + card.stats[resource], RESOURCE_MAX);
                 const gain = getGain(withoutCard(board, card)) + replacement
-                    + getSavedValue(total, resources.karma - KARMA_COST[resource]) - getSavedValue(amount, resources.karma)
+                    + (getSavedValue(total, resources.karma) - getSavedValue(amount, resources.karma)) * SACRIFICE
                     - KARMA_COST[resource] * KARMA_PRICE - violence;
                 options.push({ type: consumeAction, card, gain });
             }
@@ -153,10 +184,14 @@ const getOptions = ({ board, hand, turn, resources }) => {
 
 /** the enemy's next action, or null when it's done with its turn */
 export const getEnemyAction = (state) => {
+    // points it doesn't spend turn into karma, that matters less the more karma it has. A good fight is always worth it
+    const pointValue = LEFTOVER_KARMA * KARMA_PRICE * (1 - state.resources.karma / KARMA_MAX);
+
     let best = null;
     for (let option of getOptions(state)) {
         // half point actions only need half the gain
-        const needed = option.type === "move" ? MIN_GAIN / 2 : MIN_GAIN;
+        const cost = option.type === "move" ? POINT_COST.move : 1;
+        const needed = (MIN_GAIN + (option.type === "attack" ? 0 : pointValue)) * cost;
         if (option.gain < needed) continue;
         if (!best || option.gain > best.gain) best = option;
     }

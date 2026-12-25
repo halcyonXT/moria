@@ -5,9 +5,11 @@ import Animations from './Animations';
 import { getVolume } from '../settings';
 import { getEnemyAction } from './enemyAI';
 import {
-    boardSize, HAND_MAX, TROOPS_MAX, CARDS_PER_DRAW, POINTS_PER_TURN, POINT_COST, RESOURCE_MAX, KARMA_MAX, KARMA_COST,
+    boardSize, HAND_MAX, TROOPS_MAX, CARDS_PER_DRAW, POINTS_PER_TURN, POINT_COST, RESOURCE_MAX,
+    KARMA_MAX, KARMA_START, KARMA_COST, ATTACK_KARMA, KILL_KARMA, DOMINION_TURNS,
     clamp, createCard, getOtherSide, getMovement, getTargets, getControl, getTerritory, getTints, getTroopCount, getMarks,
-    resolveAttack, regenerate, exhaust, getSummonKey, imbueCard, enchantCard,
+    resolveAttack, regenerate, exhaust, tireFromMoving, rollSummon, canFitSummon, rollHollow, imbueCard, enchantCard,
+    getForecast, getShare, getStreak, isDominating, getWinner,
 } from './rules';
 
 const GameContext = createContext(null);
@@ -18,22 +20,19 @@ const PLAYER = "blue";
 const ENEMY = "red";
 const ENEMY_DELAY = 700; // ms between enemy actions
 
-const PEACE_KARMA = 5;
-const TERRITORY_KARMA = 4; // the most you can gain or lose from territory
-const TERRITORY_LEAD = 100; // how many points ahead you need to be to get all of it
+const HISTORY_MAX = 60; // how many past actions it remembers
 
 const NOTHING_SELECTED = { id: "none" };
-const TURN_DEFAULT = { side: PLAYER, points: POINTS_PER_TURN, peace: true };
-const RESOURCES_DEFAULT = { soul: 0, blood: 0, karma: 100 };
+const TURN_DEFAULT = { side: PLAYER, points: POINTS_PER_TURN, peace: true, number: 1 };
+const RESOURCES_DEFAULT = { soul: 0, blood: 0, karma: KARMA_START };
+const STREAKS_DEFAULT = { blue: 0, red: 0 };
 
 // ---------- helpers ----------
 
-/** luck is 0 to 1. Rolls 0-1 at 10 karma, 1-2 at 50, 1-3 at 80, 1-4 at 100 */
-const getKarmaRoll = (karma, luck) => {
-    const min = karma >= 40 ? 1 : 0;
-    const max = 1 + Math.round(karma / 35);
-    return min + Math.floor(luck * (max - min + 1));
-};
+/** what you hold while picking a tile for your summon, you only find out who answered once it lands */
+const createSummoning = (type) => (
+    { id: `summon-${type}`, side: PLAYER, summons: type, index: null, traits: [], afflictions: [], stats: { range: 1 } }
+);
 
 /** [4, 5] becomes { 4: true, 5: true } */
 const toLookup = (tiles) => Object.fromEntries(tiles.map((tile) => [tile, true]));
@@ -54,23 +53,36 @@ export function GameProvider({ children }) {
     const [selected, setSelected] = useState(NOTHING_SELECTED);
     const [resources, setResources] = useState({ blue: RESOURCES_DEFAULT, red: RESOURCES_DEFAULT });
 
+    // how many turns in a row each side held most of the board
+    const [streaks, setStreaks] = useState(STREAKS_DEFAULT);
+    const [winner, setWinner] = useState(null); // { side, reason }
+
+    // everything that happened, newest last
+    const [history, setHistory] = useState([]);
+
+    // turns since anyone attacked, the enemy gets bored of waiting
+    const [calmTurns, setCalmTurns] = useState(0);
+
     // rolled once per turn, so the forecast always matches what you get
     const [karmaLuck, setKarmaLuck] = useState(() => Math.random());
+
+    // how everything looked before each action you can still take back, newest last
+    const [past, setPast] = useState([]);
 
     // tiles that can't be clicked while an animation plays on them
     const lockedTiles = useRef(new Set());
 
-    const isPlayerTurn = turn.side === PLAYER;
+    const isPlayerTurn = turn.side === PLAYER && !winner;
     const canAfford = (action) => turn.points >= POINT_COST[action];
 
     // ----- what the board shows -----
 
     const getCardMovement = (card) => getMovement(card, board);
     const getCardTargets = (card) => getTargets(card, board);
-    const getCardControl = (card) => getControl(card);
+    const getCardControl = (card) => getControl(card, board);
 
     const isMineSelected = selected.side === PLAYER;
-    const moveAction = selected.index ? "move" : "place";
+    const moveAction = selected.summons ? "summon" : (selected.index ? "move" : "place");
     const boardAvailable = isMineSelected && canAfford(moveAction) ? toLookup(getCardMovement(selected)) : {};
     const boardTargets = isMineSelected && canAfford("attack") ? toLookup(getCardTargets(selected)) : {};
 
@@ -79,6 +91,21 @@ export function GameProvider({ children }) {
     const marks = useMemo(() => getMarks(board, turn.side), [board, turn.side]);
 
     const troops = { blue: getTroopCount(board, "blue"), red: getTroopCount(board, "red") };
+
+    // this turn and the one before it, that's what the arrows and the log show
+    const recent = useMemo(() => history.filter((event) => event.turn >= turn.number - 1), [history, turn.number]);
+
+    const dominion = {
+        turns: DOMINION_TURNS,
+        blue: { share: getShare(territory, "blue"), streak: streaks.blue, isHolding: isDominating(territory, "blue") },
+        red: { share: getShare(territory, "red"), streak: streaks.red, isHolding: isDominating(territory, "red") },
+    };
+
+    /** remembers something that happened, turnNumber is only for things that happen as the next turn starts */
+    const remember = (event, turnNumber = turn.number) => {
+        const id = Math.random().toString(36).slice(2);
+        setHistory(prev => [...prev, { id, turn: turnNumber, ...event }].slice(-HISTORY_MAX));
+    };
 
     // ----- resources and karma -----
 
@@ -100,21 +127,33 @@ export function GameProvider({ children }) {
 
     /** what the current side's karma changes by when their turn ends */
     const forecast = useMemo(() => {
-        const { side } = turn;
-        const lead = clamp((territory[side] - territory[getOtherSide(side)]) / TERRITORY_LEAD, -1, 1);
-
-        const fromTerritory = Math.round(lead * TERRITORY_KARMA);
-        const fromRoll = getKarmaRoll(resources[side].karma, karmaLuck);
-        const fromPeace = turn.peace ? PEACE_KARMA : 0;
-
-        return {
-            side,
-            territory: fromTerritory,
-            roll: fromRoll,
-            peace: fromPeace,
-            total: fromTerritory + fromRoll + fromPeace,
-        };
+        const { side, peace, points } = turn;
+        return getForecast({ side, territory, karma: resources[side].karma, luck: karmaLuck, isPeaceful: peace, points });
     }, [turn, territory, resources, karmaLuck]);
+
+    // ----- undo -----
+
+    /** call it before an action that can be taken back */
+    const saveForUndo = () => {
+        if (turn.side !== PLAYER) return;
+        setPast(prev => [...prev, { turn, hands, board, resources, calmTurns, history }]);
+    };
+
+    /** call it when something random happens, otherwise you could undo and roll again until you like it */
+    const forgetPast = () => setPast([]);
+
+    const undo = () => {
+        const last = past.at(-1);
+        if (!last || lockedTiles.current.size > 0) return; // wait for sunder and sacrifice to finish
+        setTurn(last.turn);
+        setHands(last.hands);
+        setBoard(last.board);
+        setResources(last.resources);
+        setCalmTurns(last.calmTurns);
+        setHistory(last.history);
+        setSelected(NOTHING_SELECTED);
+        setPast(prev => prev.slice(0, -1));
+    };
 
     // ----- actions, used by both you and the enemy -----
 
@@ -123,48 +162,88 @@ export function GameProvider({ children }) {
         const count = Math.min(CARDS_PER_DRAW, HAND_MAX - hands[side].length);
         if (count <= 0 || !canAfford("draw")) return;
 
+        forgetPast();
         const cards = Array.from({ length: count }, () => createCard(side));
         setHands(prev => ({ ...prev, [side]: [...cards, ...prev[side]] }));
+        remember({ side, type: "draw", count });
         spendPoints("draw");
     };
 
     const place = (card, to) => {
+        saveForUndo();
         setHands(prev => ({ ...prev, [card.side]: prev[card.side].filter(({ id }) => id !== card.id) }));
         setBoard(prev => ({ ...prev, [to]: exhaust({ ...card, index: to }) }));
+        remember({ side: card.side, type: "place", key: card.key, to });
         spendPoints("place");
     };
 
     const move = (card, to) => {
+        saveForUndo();
         setBoard(prev => {
-            const next = { ...prev, [to]: exhaust({ ...prev[card.index], index: to }) };
+            const next = { ...prev, [to]: tireFromMoving({ ...prev[card.index], index: to }) };
             delete next[card.index];
             return next;
         });
+        remember({ side: card.side, type: "move", key: card.key, from: card.index, to });
         spendPoints("move");
     };
 
     const attack = (from, to) => {
-        const { side } = board[from];
-        const { board: nextBoard, leftover } = resolveAttack(board, from, to);
+        const { side, key } = board[from];
+        const { board: nextBoard, leftover, damage, isKill } = resolveAttack(board, from, to);
 
+        saveForUndo();
         Animations.attack.begin(from, to);
+        setCalmTurns(0);
         setBoard(nextBoard);
-        changeResources(side, ({ blood, soul }) => ({
+        changeResources(side, ({ blood, soul, karma }) => ({
             blood: Math.min(blood + leftover.blood, RESOURCE_MAX),
             soul: Math.min(soul + leftover.soul, RESOURCE_MAX),
+            karma: Math.max(karma - ATTACK_KARMA - (isKill ? KILL_KARMA : 0), 0),
         }));
+        remember({ side, type: "attack", key, targetKey: board[to].key, from, to, damage, isKill });
         spendPoints("attack", { breaksPeace: true });
     };
 
     const endTurn = () => {
-        const nextSide = getOtherSide(turn.side);
-        changeResources(turn.side, ({ karma }) => ({
+        forgetPast();
+        const { side, number } = turn;
+        const nextSide = getOtherSide(side);
+        changeResources(side, ({ karma }) => ({
             karma: clamp(karma + forecast.total, 0, KARMA_MAX),
         }));
-        setKarmaLuck(Math.random());
         setSelected(NOTHING_SELECTED);
-        setBoard(prev => regenerate(prev, nextSide));
-        setTurn({ ...TURN_DEFAULT, side: nextSide });
+
+        const turnsPlayed = Math.ceil(number / 2);
+        const streak = getStreak({ territory, side, streak: streaks[side], turnsPlayed });
+        setStreaks(prev => ({ ...prev, [side]: streak }));
+        const won = getWinner({ board, side, streak, turnsPlayed });
+        if (won) return setWinner(won);
+
+        const hollow = rollHollow(board, nextSide, resources[nextSide].karma);
+        if (hollow) remember({ side: nextSide, type: "hollow", key: hollow.key, to: hollow.index }, number + 1);
+
+        setCalmTurns(prev => prev + 1);
+        setKarmaLuck(Math.random());
+        setBoard(prev => {
+            const next = regenerate(prev, nextSide);
+            return hollow ? { ...next, [hollow.index]: hollow } : next;
+        });
+        setTurn({ ...TURN_DEFAULT, side: nextSide, number: number + 1 });
+    };
+
+    /** a new match */
+    const restart = () => {
+        setTurn(TURN_DEFAULT);
+        setHands({ blue: [], red: [] });
+        setBoard({});
+        setSelected(NOTHING_SELECTED);
+        setResources({ blue: RESOURCES_DEFAULT, red: RESOURCES_DEFAULT });
+        setStreaks(STREAKS_DEFAULT);
+        setHistory([]);
+        setPast([]);
+        setCalmTurns(0);
+        setWinner(null);
     };
 
     // ----- sunder and sacrifice -----
@@ -177,16 +256,20 @@ export function GameProvider({ children }) {
         });
     };
 
+    const isOnBoard = (card) => !!card.index && board[card.index]?.id === card.id;
+
     const canConsume = (type, card) => (
-        !!card.index && canAfford("consume") && resources[turn.side].karma >= KARMA_COST[type]
+        isOnBoard(card) && canAfford("consume") && resources[turn.side].karma >= KARMA_COST[type]
     );
 
     /** takes the card's soul or blood, pays for it and locks its tile */
     const consume = (type, card) => {
+        saveForUndo();
         changeResources(turn.side, (current) => ({
             [type]: Math.min(current[type] + card.stats[type], RESOURCE_MAX),
             karma: current.karma - KARMA_COST[type],
         }));
+        remember({ side: turn.side, type: type === "blood" ? "sacrifice" : "sunder", key: card.key, to: card.index });
         spendPoints("consume", { breaksPeace: true });
         lockedTiles.current.add(card.index);
         setSelected(NOTHING_SELECTED);
@@ -196,6 +279,7 @@ export function GameProvider({ children }) {
         if (!canConsume("blood", card)) return;
         const { index } = card;
         const endAnimation = Animations.sacrifice.begin(card);
+        if (!endAnimation) return;
 
         consume("blood", card);
         playSfx(SACRIFICE, () => {
@@ -227,31 +311,35 @@ export function GameProvider({ children }) {
     /** type is "blood" or "soul" */
     const canSummon = (type) => {
         const { side } = turn;
-        return canAfford("summon") && resources[side][type] >= RESOURCE_MAX && hands[side].length < HAND_MAX;
+        return canAfford("summon") && resources[side][type] >= RESOURCE_MAX && canFitSummon(board, side);
     };
 
-    /** spends the full bar and puts the summon in the hand */
-    const summon = (type) => {
+    /** spends the full bar, whoever answers lands straight on the board */
+    const summon = (type, to) => {
         if (!canSummon(type)) return;
         const { side } = turn;
-        const card = createCard(side, getSummonKey(type, resources[side].karma));
-        setHands(prev => ({ ...prev, [side]: [card, ...prev[side]] }));
+        forgetPast();
+        const card = createCard(side, rollSummon(type, resources[side].karma));
+        setBoard(prev => ({ ...prev, [to]: exhaust({ ...card, index: to }) }));
+        remember({ side, type: "summon", key: card.key, to });
         changeResources(side, () => ({ [type]: 0 }));
         spendPoints("summon");
     };
 
     /** the card has to be on the board and yours, with some of the resource to spend */
     const canUpgrade = (action, type, card) => (
-        !!card.index && card.side === turn.side && canAfford(action) && resources[turn.side][type] > 0
+        isOnBoard(card) && card.side === turn.side && canAfford(action) && resources[turn.side][type] > 0
     );
 
     /** spends all of the resource on the card */
     const upgrade = (action, type, card, getUpgraded) => {
         if (!canUpgrade(action, type, card)) return;
         const { side } = turn;
+        forgetPast();
         const upgraded = getUpgraded(board[card.index], resources[side][type], resources[side].karma);
         setBoard(prev => ({ ...prev, [card.index]: upgraded }));
         changeResources(side, () => ({ [type]: 0 }));
+        remember({ side, type: action, key: card.key, to: card.index });
         spendPoints(action);
         setSelected(NOTHING_SELECTED);
     };
@@ -260,6 +348,12 @@ export function GameProvider({ children }) {
     const enchant = (card) => upgrade("enchant", "soul", card, enchantCard);
 
     // ----- your clicks -----
+
+    /** lights up the tiles where your summon can land, clicking the button again cancels it */
+    const startSummon = (type) => {
+        if (!canSummon(type)) return;
+        setSelected(selected.summons === type ? NOTHING_SELECTED : createSummoning(type));
+    };
 
     const select = (index, card) => {
         if (!isPlayerTurn || lockedTiles.current.has(index)) return;
@@ -270,7 +364,8 @@ export function GameProvider({ children }) {
         } else if (card) { // clicking the selected card again deselects it
             setSelected(card.id === selected.id ? NOTHING_SELECTED : card);
         } else if (boardAvailable[index]) {
-            if (selected.index) move(selected, index);
+            if (selected.summons) summon(selected.summons, index);
+            else if (selected.index) move(selected, index);
             else place(selected, index);
             setSelected(NOTHING_SELECTED);
         }
@@ -280,20 +375,20 @@ export function GameProvider({ children }) {
 
     // does one action, then this runs again with the new state until it has nothing left to do
     useEffect(() => {
-        if (turn.side !== ENEMY) return;
+        if (turn.side !== ENEMY || winner) return;
 
         const timer = setInterval(() => {
             if (lockedTiles.current.size > 0) return; // wait for sunder and sacrifice to finish
             clearInterval(timer);
 
-            const action = getEnemyAction({ board, hand: hands[ENEMY], turn, resources: resources[ENEMY] });
+            const action = getEnemyAction({ board, hand: hands[ENEMY], turn, calmTurns, streaks, resources: resources[ENEMY] });
             if (!action) return endTurn();
             const { type, card, to, resource } = action;
             if (type === "attack") attack(card.index, to);
             if (type === "place") place(card, to);
             if (type === "move") move(card, to);
             if (type === "draw") draw();
-            if (type === "summon") summon(resource);
+            if (type === "summon") summon(resource, to);
             if (type === "imbue") imbue(card);
             if (type === "enchant") enchant(card);
             if (type === "sunder") sunder(card);
@@ -301,7 +396,7 @@ export function GameProvider({ children }) {
         }, ENEMY_DELAY);
 
         return () => clearInterval(timer);
-    }, [turn, board, hands, resources, forecast]);
+    }, [turn, board, hands, resources, forecast, calmTurns, streaks, winner]);
 
     const value = {
         boardSize,
@@ -314,6 +409,10 @@ export function GameProvider({ children }) {
         troops,
         troopsMax: TROOPS_MAX,
         forecast,
+        recent,
+        dominion,
+        winner,
+        restart,
         hand: hands[PLAYER],
         enemyHand: hands[ENEMY],
         selected,
@@ -326,13 +425,15 @@ export function GameProvider({ children }) {
         select,
         canSummon: (type) => isPlayerTurn && canSummon(type),
         canImbue: isPlayerTurn && canUpgrade("imbue", "blood", selected),
+        canUndo: isPlayerTurn && past.length > 0,
         canEnchant: isPlayerTurn && canUpgrade("enchant", "soul", selected),
         // the buttons, they only work on your turn
         draw: () => { if (isPlayerTurn) draw(); },
         endTurn: () => { if (isPlayerTurn) endTurn(); },
+        undo: () => { if (isPlayerTurn) undo(); },
         sunder: () => { if (isPlayerTurn) sunder(selected); },
         sacrifice: () => { if (isPlayerTurn) sacrifice(selected); },
-        summon: (type) => { if (isPlayerTurn) summon(type); },
+        summon: (type) => { if (isPlayerTurn) startSummon(type); },
         imbue: () => { if (isPlayerTurn) imbue(selected); },
         enchant: () => { if (isPlayerTurn) enchant(selected); },
     };

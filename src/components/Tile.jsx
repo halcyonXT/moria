@@ -11,6 +11,7 @@ import binactive from "../assets/thinborder-in.png"
 import { CARDS } from '../cards'
 import { useGame } from '../context/GameContext'
 import { AFFLICTIONS, TRAITS } from '../effects'
+import Eye from './Eye'
 
 const inners = {
     0: in1,
@@ -48,18 +49,6 @@ function Tile(props) {
             isInSpiel = true;
         }
     }, [])
-
-    const afflictionsElement = (() => {
-        if (!body) return <></>;
-        if (body.afflictions.length === 0) return <></>;
-        return <div className="card-bot-left card-bot-bot">{body.afflictions.map(v => AFFLICTIONS[v].symbol + " ")}</div>
-    })();
-
-    const traitsElement = (() => {
-        if (!body) return <></>;
-        if (body.traits.length === 0) return <></>;
-        return <div className="card-bot-right card-bot-bot">{body.traits.map(v => TRAITS[v].symbol + " ")}</div>
-    })();
 
     // only on the board, shows if the other side can reach this card
     const markElement = (() => {
@@ -105,8 +94,8 @@ function Tile(props) {
                                 {CARDS[body.key].name}
                             </div>
                             <div className="card-karma-wrapper">
-                                <div className="card-karma card-curses"></div>
-                                <div className="card-karma card-blessings"></div>
+                                <Eye type="blessings" names={body.traits} effects={TRAITS} />
+                                <Eye type="curses" names={body.afflictions} effects={AFFLICTIONS} />
                             </div>
                             <div className="card-bars">
                                 {
@@ -145,12 +134,6 @@ function Tile(props) {
                                     <div className="icon"></div>{body.stats.defense}
                                 </div>
                             </div>
-                            {
-                                afflictionsElement
-                            }
-                            {
-                                traitsElement
-                            }
                             {
                                 markElement
                             }

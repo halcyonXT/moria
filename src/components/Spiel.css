@@ -115,6 +115,12 @@
     font-size: calc(12 * var(--au));
 }
 
+.undo-action {
+    width: 98%;
+    aspect-ratio: 325 / 38 !important;
+    font-size: calc(12 * var(--au));
+}
+
 .tooltip {
     position: fixed;
     z-index: 99999999;
@@ -125,6 +131,33 @@
     outline: 1px solid rgb(66, 66, 66);
     white-space: pre-line; /* \n makes a new line */
     pointer-events: none;
+}
+
+/* rows of blessings or curses in a tooltip */
+.effect-list {
+    display: grid;
+    gap: 10px;
+}
+
+.effect-row {
+    display: grid;
+    grid-template-columns: 24px 1fr;
+    column-gap: 8px;
+}
+
+.effect-symbol {
+    grid-row: span 2;
+    text-align: center;
+    color: white;
+}
+
+.effect-name {
+    color: white;
+}
+
+/* waiting for you to pick a tile */
+.summoning {
+    filter: brightness(2);
 }
 
 .top-actions:hover {

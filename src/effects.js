@@ -16,6 +16,21 @@ const TRAITS = {
         description: "Survives one killing blow with 1 defense",
         symbol: "✝"
     },
+    "ward": {
+        name: "Ward",
+        description: "Takes 1 less damage from every hit, but always at least 1",
+        symbol: "◈"
+    },
+    "retribution": {
+        name: "Retribution",
+        description: "Whoever attacks it takes 2 damage",
+        symbol: "⚡"
+    },
+    "zeal": {
+        name: "Zeal",
+        description: "Can still attack after moving",
+        symbol: "»"
+    },
     // ...
 };
 const AFFLICTIONS = {
@@ -28,6 +43,16 @@ const AFFLICTIONS = {
         name: "Wounded",
         description: "This card won't regain blood next turn",
         symbol: "✖"
+    },
+    "winded": {
+        name: "Winded",
+        description: "Already moved this turn, but can still attack",
+        symbol: "⤳"
+    },
+    "overblooded": {
+        name: "Overblooded",
+        description: "Already imbued, every new imbue gives half of the last one",
+        symbol: "❖"
     }
     // ...
 };

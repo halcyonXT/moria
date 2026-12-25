@@ -93,7 +93,7 @@ let KARMA_NAMES = {
     0: "CURSED",
 }
 
-const FORECAST_DEFAULT = {territory: 0, roll: 0, peace: 0, total: 0};
+const FORECAST_DEFAULT = {territory: 0, roll: 0, peace: 0, leftover: 0, total: 0};
 let animated_pool = {};
 
 function Spiel(props) {
@@ -133,10 +133,11 @@ function Spiel(props) {
                 <button className="spiel-actions top-actions" onClick={game.endTurn}>End Turn ({game.turn.points})</button>
                 <button className="spiel-actions action-sunder" onClick={game.sunder}>Sunder</button>
                 <button className="spiel-actions action-sacrifice" onClick={game.sacrifice}>Sacrifice</button>
-                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canSummon("blood") ? 1 : 0.5}} onClick={() => game.summon("blood")}>Summon Blood</button>
-                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canSummon("soul") ? 1 : 0.5}} onClick={() => game.summon("soul")}>Summon Soul</button>
+                <button className={`spiel-actions top-actions slim-actions ${game.selected.summons === "blood" ? 'summoning' : ''}`} style={{opacity: game.canSummon("blood") ? 1 : 0.5}} onClick={() => game.summon("blood")}>Summon Blood</button>
+                <button className={`spiel-actions top-actions slim-actions ${game.selected.summons === "soul" ? 'summoning' : ''}`} style={{opacity: game.canSummon("soul") ? 1 : 0.5}} onClick={() => game.summon("soul")}>Summon Soul</button>
                 <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canImbue ? 1 : 0.5}} onClick={game.imbue}>Imbue</button>
                 <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canEnchant ? 1 : 0.5}} onClick={game.enchant}>Enchant</button>
+                <button className="spiel-actions top-actions undo-action" style={{opacity: game.canUndo ? 1 : 0.5}} onClick={game.undo}>Undo</button>
                 <div className='rbar bar-blood'>
                     <div className='border-blood-under'></div>
                     <div className='border-blood' style={{backgroundImage: `url(${BLOOD_BARS[game.blood]})`}}></div>
@@ -160,6 +161,7 @@ function Spiel(props) {
                     <div style={{color:"white"}}>{forecast.peace}</div>
                     <div style={{color:"white"}}>{forecast.roll}</div>
                     <div style={{color:"white"}}>{forecast.territory}</div>
+                    <div style={{color:"white"}}>{forecast.leftover}</div>
                     <div style={{color:"white"}}>{forecast.total}</div>
                 </div>
             </div>

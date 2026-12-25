@@ -3,6 +3,7 @@ import './App.css'
 import Board from './components/Board.jsx'
 import Spiel from './components/Spiel.jsx'
 import Options from './components/Options.jsx'
+import Ending from './components/Ending.jsx'
 import { useGame } from './context/GameContext.jsx'
 import { startDrone, stopDrone, setDroneDarkness } from './drone'
 import { preloadAssets } from "./preloadAssets";
@@ -165,6 +166,7 @@ function App(props) {
                 <div className="center">
                     <Board />
                 </div>
+                <Ending />
                 <Options />
             </div>
         </>

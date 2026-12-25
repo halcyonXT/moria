@@ -12,14 +12,14 @@ export default {
         begin(selected, ...args) {
             let subject = document.querySelector(`#tile-${selected.index}`);
             let doc = document.querySelector('.main');
-            if (!subject) return;
+            let wrapper = subject?.querySelector('.card-wrapper');
+            if (!wrapper) return; // no card there anymore
 
             const img = document.createElement('img')
             img.src = `${SACRIFICE_GIF}?t=${Date.now()}`;
             img.className = 'sacrifice';
             subject.prepend(img);
 
-            let wrapper = subject.querySelector('.card-wrapper');
             let anim2 = subject.animate([
                 { border: "var(--au) solid transparent" },
                 { border: "var(--au) solid transparent" },

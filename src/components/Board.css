@@ -7,6 +7,7 @@
     max-width: 100%;
     justify-content: space-evenly;
     align-items: space-evenly;
+    position: relative;
 }
 
 .tile {
@@ -211,6 +212,7 @@
     justify-content: space-between;
     transform: translateY(50%);
     pointer-events: none;
+    z-index: 12;
 }
 
 .card-karma {
@@ -220,12 +222,35 @@
     background-size: contain;
 }
 
-.card-curses {
+/* the left eye, --eye is the color of the number that replaces it */
+.card-blessings {
+    --eye: 150, 255, 180;
     background-image: url("../assets/tile-slotblessing.png");
 }
 
-.card-blessings {
+/* the right eye */
+.card-curses {
+    --eye: 255, 140, 150;
     background-image: url("../assets/tile-slotcurse.png");
+}
+
+.card-karma.has-any {
+    background-image: none;
+}
+
+.eye-count {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: black;
+    outline: calc(1 * var(--au)) solid rgb(var(--eye));
+    color: rgb(var(--eye));
+    font-size: calc(13 * var(--au));
+    line-height: 1;
+    transform: scale(1.3); /* a bit bigger than the eye it replaces */
+    pointer-events: auto; /* the wrapper turns them off, this one has a tooltip */
 }
 
 .card-bars {
@@ -345,7 +370,7 @@
         color: white;
     }
 }
-.card-bot-bot, .card-stats {
+.card-stats {
     position:absolute;
     bottom: calc(var(--au) * 2);
     box-sizing: border-box;
@@ -365,17 +390,6 @@
     display: grid;
     place-items: center;
     line-height: 0 !important;
-}
-
-.card-bot-left {
-    left: 0;
-    color: rgb(255, 129, 137);
-}
-
-.card-bot-right {
-    left: unset;
-    right: 0;
-    color: rgb(129, 255, 211);
 }
 
 .card-stats {
@@ -478,25 +492,6 @@
 
 
 
-.card-bot-left.card-bot-bot {
-    left: 40%;
-    bottom: 28%;
-    z-index: 10;
-}
-
-.card-bot-right.card-bot-bot {
-    width: max-content;
-    height: max-content;
-    top: 20%;
-    right: 6%;
-    bottom: unset;
-    padding: 0;
-    z-index: 10;
-    background: none;
-    outline: none;
-    text-shadow: 0 0 calc(var(--au) * 2) black, 0 0 calc(var(--au) * 2) black;
-}
-
 .troops {
     --side: 90, 140, 255;
     position: absolute;
@@ -567,4 +562,245 @@
 .card-mark.deadly {
     background: rgb(var(--mark));
     color: black;
+}
+
+
+/* ---------- who holds the board ---------- */
+
+.dominion {
+    position: absolute;
+    left: calc(-34 * var(--au));
+    top: 50%;
+    transform: translateY(-50%);
+    width: calc(24 * var(--au));
+    height: 40%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(6 * var(--au));
+}
+
+.dominion-red {
+    --side: 230, 60, 60;
+}
+
+.dominion-blue {
+    --side: 90, 140, 255;
+}
+
+.dominion-bar {
+    position: relative;
+    flex: 1;
+    width: calc(6 * var(--au));
+    background: rgb(20, 20, 20);
+}
+
+.dominion-fill {
+    position: absolute;
+    width: 100%;
+    background: rgb(var(--side), 0.45);
+    transition-duration: 300ms;
+}
+
+.dominion-fill.holding {
+    background: rgb(var(--side));
+}
+
+.dominion-fill.dominion-red {
+    top: 0;
+}
+
+.dominion-fill.dominion-blue {
+    bottom: 0;
+}
+
+/* push past the line of your color */
+.dominion-line {
+    position: absolute;
+    left: -80%;
+    width: 260%;
+    height: calc(1.5 * var(--au));
+    background: rgb(var(--side));
+}
+
+.dominion-pips {
+    display: flex;
+    gap: calc(2 * var(--au));
+}
+
+.dominion-pip {
+    width: calc(5 * var(--au));
+    height: calc(5 * var(--au));
+    box-sizing: border-box;
+    border: calc(1 * var(--au)) solid rgb(var(--side), 0.5);
+}
+
+.dominion-pip.filled {
+    background: rgb(var(--side));
+    border-color: rgb(var(--side));
+}
+
+/* ---------- what happened last turn ---------- */
+
+.log {
+    position: absolute;
+    right: calc(100% + 42 * var(--au));
+    top: 50%;
+    transform: translateY(-50%);
+    width: calc(122 * var(--au));
+    display: flex;
+    flex-direction: column;
+    gap: calc(5 * var(--au));
+    font-size: calc(11 * var(--au));
+    line-height: 1.15;
+    pointer-events: none;
+}
+
+.log-row {
+    display: flex;
+    gap: calc(5 * var(--au));
+}
+
+.log-red {
+    color: rgb(215, 95, 95);
+}
+
+.log-blue {
+    color: rgb(120, 155, 235);
+}
+
+.log-number {
+    min-width: calc(9 * var(--au));
+    text-align: right;
+    color: #888;
+}
+
+.trail {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 100;
+    pointer-events: none;
+    transition: opacity 200ms;
+}
+
+/* gets out of the way once you start playing */
+.trail.faded {
+    opacity: 0.3;
+}
+
+.trail g {
+    --trail: 225, 215, 190; /* moves and new cards */
+}
+
+.trail .trail-attack, .trail .trail-sacrifice {
+    --trail: 255, 70, 70;
+}
+
+.trail .trail-sunder, .trail .trail-enchant {
+    --trail: 230, 90, 255;
+}
+
+.trail .trail-imbue {
+    --trail: 255, 120, 60;
+}
+
+.trail .trail-hollow {
+    --trail: 150, 235, 215;
+}
+
+.trail-tile {
+    fill: none;
+    stroke: rgb(var(--trail), 0.75);
+    stroke-width: 0.025;
+    stroke-dasharray: 0.12 0.08;
+}
+
+.trail line {
+    stroke: rgb(var(--trail));
+    stroke-width: 0.045;
+}
+
+.trail .trail-move line {
+    stroke-dasharray: 0.1 0.07;
+}
+
+.trail-tip {
+    fill: rgb(var(--trail));
+}
+
+.trail circle {
+    fill: black;
+    stroke: rgb(var(--trail));
+    stroke-width: 0.02;
+}
+
+.trail text {
+    fill: rgb(var(--trail));
+    text-anchor: middle;
+    dominant-baseline: central;
+    font-size: 0.16px;
+}
+
+.trail .trail-damage {
+    font-size: 0.38px;
+    stroke: black;
+    stroke-width: 0.06;
+    paint-order: stroke;
+}
+
+/* ---------- the end ---------- */
+
+.ending {
+    --side: 90, 140, 255;
+    position: absolute;
+    inset: 0;
+    z-index: 9000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: calc(14 * var(--au));
+    background: rgb(0, 0, 0, 0.85);
+    color: rgb(var(--side));
+    animation: ending-in 900ms ease-out;
+}
+
+.ending.lost {
+    --side: 230, 60, 60;
+}
+
+.ending-title {
+    font-size: calc(80 * var(--au));
+    line-height: 1;
+}
+
+.ending-reason {
+    font-size: calc(20 * var(--au));
+    color: #CCC;
+}
+
+.ending-button {
+    margin-top: calc(20 * var(--au));
+    padding: calc(8 * var(--au)) calc(36 * var(--au));
+    background: black;
+    border: calc(1 * var(--au)) solid rgb(var(--side));
+    color: #CCC;
+    font-size: calc(18 * var(--au));
+    cursor: pointer;
+}
+
+.ending-button:hover {
+    background: rgb(var(--side));
+    color: black;
+}
+
+@keyframes ending-in {
+    0% {
+        opacity: 0;
+    }
+    100% {
+        opacity: 1;
+    }
 }
