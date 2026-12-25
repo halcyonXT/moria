@@ -65,6 +65,8 @@ function Tile(props) {
                 ${ctx.boardAvailable[props.index] ? 'available' : ''}
                 ${ctx.boardTargets[props.index] ? 'target' : ''}
                 ${body?.side === 'red' ? 'enemy' : ''}
+                ${body?.traits.length === 1 ? 'holographic' : ''}
+                ${body?.traits.length > 1 ? 'polychrome' : ''}
                 ${!body ? (ctx.tints[props.index] ?? '') : ''}
             `
             } 
@@ -90,7 +92,7 @@ function Tile(props) {
                             <div className="card-top">
                                 <img src={CARDS[body.key].image} className="card-top-inner" />
                             </div>
-                            <div className="card-mid" style={props.isInSpiel ? {fontSize: "calc(7.35 * var(--au))"} : {}}>
+                            <div className={`card-mid ${CARDS[body.key].name.length > 14 ? 'long-name' : ''}`} style={props.isInSpiel ? {fontSize: "calc(7.35 * var(--au))"} : {}}>
                                 {CARDS[body.key].name}
                             </div>
                             <div className="card-karma-wrapper">

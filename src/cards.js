@@ -33,6 +33,13 @@ import ozon from './assets/ozon.gif'
 import jenstrinity from './assets/jenstrinity.gif'
 import overascended from './assets/overascended.gif'
 import hallowaythird from './assets/hallowaythird.gif'
+import scarecrow from './assets/_characters/scarecrow.gif'
+import nomad from './assets/_characters/nomad.gif'
+import cheetah from './assets/_characters/cheetah.gif'
+import kingsman from './assets/_characters/kingsman.gif'
+import legate from './assets/_characters/legate.gif'
+import striker from './assets/_characters/striker.gif'
+import mother from './assets/_characters/mother.gif'
 import placeholder from './assets/placeholder.png'
 
 
@@ -411,41 +418,85 @@ const CARDS = {
         image: knight,
         rarity: 30,
     },
-    // ---------- placeholders, they need a name and an image ----------
-    // draws
-    "soulblade": {
+    "scarecrow": {
         id: 'card_001',
-        name: "[Soul Blade]",
-        attack: 4,
-        defense: 3,
-        soul: 4,
-        blood: 0,
-        range: 1,
-        image: placeholder,
-        rarity: 30,
-    },
-    "soularcher": {
-        id: 'card_001',
-        name: "[Soul Archer]",
-        attack: 2,
+        name: "Old Scarecrow",
+        attack: 3,
         defense: 1,
         soul: 3,
         blood: 0,
+        range: 1,
+        image: scarecrow,
+        rarity: 80,
+    },
+    "nomad": {
+        id: 'card_001',
+        name: "Nomad",
+        attack: 2,
+        defense: 1,
+        soul: 2,
+        blood: 0,
+        range: 2,
+        image: nomad,
+        rarity: 80,
+    },
+    "cheetah": {
+        id: 'card_001',
+        name: "Cheetah",
+        attack: 1,
+        defense: 1,
+        soul: 2,
+        blood: 0,
         range: 3,
-        image: placeholder,
+        image: cheetah,
+        rarity: 80,
+    },
+    "kingsman": {
+        id: 'card_001',
+        name: "Archwarden",
+        attack: 3,
+        defense: 6,
+        soul: 4,
+        blood: 0,
+        range: 1,
+        image: kingsman,
         rarity: 30,
     },
-    "soulsniper": {
+    "legate": {
         id: 'card_001',
-        name: "[Soul Sniper]",
+        name: "Legate",
+        attack: 2,
+        defense: 2,
+        soul: 4,
+        blood: 0,
+        range: 3,
+        image: legate,
+        rarity: 30,
+    },
+    "striker": {
+        id: 'card_001',
+        name: "Striker Mage",
         attack: 4,
         defense: 1,
         soul: 4,
         blood: 0,
         range: 4,
-        image: placeholder,
+        image: striker,
         rarity: 4,
     },
+    "mother": {
+        id: 'card_001',
+        name: "Mother Theodora",
+        attack: 8,
+        defense: 3,
+        soul: 6,
+        blood: 0,
+        range: 1,
+        image: mother,
+        rarity: 4,
+    },
+    // ---------- placeholders, they need a name and an image ----------
+    // draws
     "bloodhound": {
         id: 'card_001',
         name: "[Hound]",
@@ -501,39 +552,6 @@ const CARDS = {
         image: placeholder,
         rarity: 80,
     },
-    "acolyte": {
-        id: 'card_001',
-        name: "[Acolyte]",
-        attack: 3,
-        defense: 1,
-        soul: 3,
-        blood: 0,
-        range: 1,
-        image: placeholder,
-        rarity: 80,
-    },
-    "slinger": {
-        id: 'card_001',
-        name: "[Slinger]",
-        attack: 2,
-        defense: 1,
-        soul: 2,
-        blood: 0,
-        range: 2,
-        image: placeholder,
-        rarity: 80,
-    },
-    "wisp": {
-        id: 'card_001',
-        name: "[Wisp]",
-        attack: 1,
-        defense: 1,
-        soul: 2,
-        blood: 0,
-        range: 3,
-        image: placeholder,
-        rarity: 80,
-    },
     "brute": {
         id: 'card_001',
         name: "[Brute]",
@@ -566,17 +584,6 @@ const CARDS = {
         range: 3,
         image: placeholder,
         rarity: 80,
-    },
-    "soulchampion": {
-        id: 'card_001',
-        name: "[Soul Champion]",
-        attack: 8,
-        defense: 3,
-        soul: 6,
-        blood: 0,
-        range: 1,
-        image: placeholder,
-        rarity: 4,
     },
     "bloodknight": {
         id: 'card_001',
