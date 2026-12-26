@@ -22,6 +22,7 @@ import { getEnchants, getTier } from '../context/rules'
 import { AFFLICTIONS, TRAITS } from '../effects'
 import Eye from './Eye'
 import Bars from './Bars'
+import Stats from './Stats'
 
 const inners = {
     0: in1,
@@ -147,24 +148,7 @@ function Tile(props) {
                             <div className="card-bot">
                                 
                             </div> */}
-                            <div className="card-stats" style={props.isInSpiel ? {fontSize: "calc(8 * var(--au))"} : {}}>
-                                <div className='horizontal'></div>
-                                <div className='stat blood'>
-                                    <div className="icon"></div>{body.stats.blood}
-                                </div>
-                                <div className="stat soul">
-                                    <div className="icon"></div>{body.stats.soul}
-                                </div>
-                                <div className="stat range">
-                                    <div className="icon"></div>{body.stats.range}
-                                </div>
-                                <div className='stat attack'>
-                                    <div className="icon"></div>{body.stats.attack}
-                                </div>
-                                <div className="stat defend">
-                                    <div className="icon"></div>{body.stats.defense}
-                                </div>
-                            </div>
+                            <Stats card={body} board={ctx.board} style={props.isInSpiel ? {fontSize: "calc(8 * var(--au))"} : {}} />
                             {
                                 markElement
                             }

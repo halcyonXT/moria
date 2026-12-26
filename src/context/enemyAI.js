@@ -124,8 +124,8 @@ const getOptions = ({ board, hand, turn, resources, calmTurns = 0, streaks = { b
     if (canAfford("attack")) {
         for (let card of mine) {
             for (let to of getTargets(card, board)) {
-                const { board: next, isKill } = resolveAttack(board, card.index, to);
-                const lost = getAttackKarma(card, isKill);
+                const { board: next, kills } = resolveAttack(board, card.index, to);
+                const lost = getAttackKarma(card, kills);
                 options.push({ type: "attack", card, to, gain: getGain(next) - violence - getKarmaPrice(lost) });
             }
         }

@@ -469,6 +469,55 @@
     color: white !important;
 }
 
+/* more or less than the card normally has */
+.card-stats > .stat.raised {
+    background-color: rgb(125, 240, 140);
+}
+
+.card-stats > .stat.lowered {
+    background-color: rgb(255, 135, 135);
+}
+
+.tile.enemy .card-stats > .stat.raised {
+    background-color: rgb(10, 75, 25) !important;
+    color: rgb(150, 255, 165) !important;
+}
+
+.tile.enemy .card-stats > .stat.lowered {
+    background-color: rgb(95, 10, 10) !important;
+    color: rgb(255, 160, 160) !important;
+}
+
+/* the moment it changes */
+.stat-up, .stat-down {
+    display: inline-block;
+    animation: stat-change 600ms ease-out;
+}
+
+.stat-up {
+    --change: rgb(0, 190, 45);
+    --from: 45%;
+}
+
+.stat-down {
+    --change: rgb(230, 0, 0);
+    --from: -45%;
+}
+
+@keyframes stat-change {
+    0% {
+        transform: translateY(var(--from)) scale(1);
+        color: var(--change);
+    }
+    30% {
+        transform: translateY(0) scale(2);
+        color: var(--change);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
 .card-stats > .stat > .icon {
     position: absolute;
     width: 100%;
@@ -1074,16 +1123,35 @@
 
 /* two pacts: the rot is darker and climbs a bit higher, but the top still belongs to the enchants */
 .tile.pact-deep {
-    --rot: 88, 32, 150;
+    --rot: 105, 45, 175;
 }
 
+/* almost black at the bottom, then it burns through magenta into the purple */
 .tile.pact-deep:not(.target)::after {
-    background: linear-gradient(to top, rgb(var(--rot)) 38%, white 68%);
+    background: linear-gradient(to top,
+        rgb(48, 8, 72) calc(6% + var(--climb)), rgb(196, 24, 120) calc(24% + var(--climb)),
+        rgb(var(--rot)) calc(40% + var(--climb)), white calc(66% + var(--climb)));
+    animation: pact-climb 2.2s ease-in-out infinite alternate;
+}
+
+@property --climb {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 0%;
+}
+
+@keyframes pact-climb {
+    from {
+        --climb: -5%;
+    }
+    to {
+        --climb: 5%;
+    }
 }
 
 /* the second ghost is always on the other side */
-.card-ghost + .card-ghost .card-top-inner {
-    animation-delay: -2.5s;
+.card-ghost + .card-ghost {
+    --side: -1;
 }
 
 /* two of them would cover the art otherwise */
@@ -1102,21 +1170,32 @@
 
 /* above the rot, otherwise that would color it too */
 .card-ghost {
+    --side: 1;
     z-index: 11;
 }
 
 .card-ghost .card-top-inner {
     filter: grayscale(1) brightness(0.65);
-    animation: pact-haunt 5s ease-in-out infinite;
+    opacity: 0.8;
+    transform: translate(calc(var(--haunt) * var(--side) * 23%), calc(-6% + var(--haunt) * var(--side) * 3%));
+}
+
+/* where the ghosts are, from -1 to 1. It runs on the whole card, so two ghosts share it and stay in sync */
+@property --haunt {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: -1;
+}
+
+.tile.pact .card-wrapper {
+    animation: pact-haunt 2.6s ease-in-out infinite alternate;
 }
 
 @keyframes pact-haunt {
-    0%, 100% {
-        transform: translate(-24%, -4%);
-        opacity: 0.85;
+    from {
+        --haunt: -1;
     }
-    50% {
-        transform: translate(17%, -8%) scale(1.08);
-        opacity: 0.5;
+    to {
+        --haunt: 1;
     }
 }

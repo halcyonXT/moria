@@ -96,7 +96,7 @@ const RUIN_DAMAGE = 6;
 // these don't make sense on the same card, it works in both directions
 const CONFLICTS = {
     guilt: ["recovery", "recovery2"],
-    insomnia: ["recovery", "recovery2", "zeal", "haste"],
+    insomnia: ["recovery", "recovery2", "zeal", "haste", "guilt"],
     excess: ["zeal"],
     murder: ["innocence"],
 };
@@ -159,11 +159,10 @@ export const tireFromMoving = (card) => card.traits.includes("zeal") || isSleepl
 /** how many points it takes to move this card */
 export const getMoveCost = (card) => card.traits.includes("haste") || isSleepless(card) ? 0 : POINT_COST.move;
 
-/** how much karma an attack costs */
-export const getAttackKarma = (card, isKill) => {
+/** how much karma an attack costs, kills is how many it killed */
+export const getAttackKarma = (card, kills) => {
     if (card.traits.includes("innocence")) return 0;
-    if (!isKill) return ATTACK_KARMA;
-    return ATTACK_KARMA + KILL_KARMA + (card.afflictions.includes("murder") ? MURDER_KARMA : 0);
+    return ATTACK_KARMA + kills * (KILL_KARMA + (card.afflictions.includes("murder") ? MURDER_KARMA : 0));
 };
 
 const pickRandom = (list) => list[~~(Math.random() * list.length)];
@@ -449,12 +448,15 @@ const countNeighbours = (card, board, trait) => (
     )).length
 );
 
+/** extra attack from the cards next to it, distance doesn't make it weaker */
+export const getAttackBonus = (card, board) => card.stats.attack ? countNeighbours(card, board, "hive") * HIVE_DAMAGE : 0;
+
 /** attacks get weaker the further they go */
 export const getDamage = (attacker, target, board) => {
     const tilesAfterFirst = getDistance(attacker.index, target.index) - 1;
     const falloff = attacker.traits.includes("clarity") ? 0 : RANGE_FALLOFF;
     let damage = attacker.stats.attack * (1 - falloff * tilesAfterFirst);
-    damage += countNeighbours(attacker, board, "hive") * HIVE_DAMAGE;
+    damage += getAttackBonus(attacker, board);
     if (attacker.traits.includes("judgement") && target.afflictions.includes("wounded")) damage += JUDGEMENT_DAMAGE;
     if (target.traits.includes("ward")) damage -= 1;
     if (target.traits.includes("veil") && tilesAfterFirst > 0) damage -= VEIL_BLOCK;
@@ -472,9 +474,23 @@ export const getThreats = (attackers, board) => {
 };
 
 /** the most damage one turn can do, every attack costs a point so only the strongest few count */
-export const getTurnDamage = (hits = []) => (
-    [...hits].sort((a, b) => b - a).slice(0, POINTS_PER_TURN / POINT_COST.attack).reduce((total, n) => total + n, 0)
+export const getTurnDamage = (hits = [], attacks = POINTS_PER_TURN / POINT_COST.attack) => (
+    [...hits].sort((a, b) => b - a).slice(0, attacks).reduce((total, n) => total + n, 0)
 );
+
+/** same for every tile, but it knows that the first hit wounds the card, and judgement makes the ones after it stronger */
+const getWorstTurns = (attackers, board, openers = {}) => {
+    const wounded = Object.fromEntries(Object.entries(board).map(([tile, card]) => [tile, afflict(card, "wounded")]));
+    const later = getThreats(attackers, wounded);
+    let outp = {};
+    for (let [tile, hits] of Object.entries(getThreats(attackers, board))) {
+        const attacksLeft = POINTS_PER_TURN / POINT_COST.attack - 1;
+        outp[tile] = Math.max(...hits.map((first, i) => first + getTurnDamage(later[tile].filter((_, j) => j !== i), attacksLeft)));
+        // someone else can open the wound, without counting for damage
+        if (openers[tile]) outp[tile] = Math.max(outp[tile], getTurnDamage(later[tile], attacksLeft));
+    }
+    return outp;
+};
 
 export const rest = (card) => ({ ...card, afflictions: card.afflictions.filter((name) => name !== "exhausted" && name !== "winded") });
 
@@ -482,9 +498,15 @@ export const rest = (card) => ({ ...card, afflictions: card.afflictions.filter((
 export const getMarks = (board, turnSide) => {
     // whoever is waiting for their turn will be rested by then, whoever is playing only has what's left
     const attackers = Object.values(board).map((card) => card.side === turnSide ? card : rest(card));
+    // absolution only has to get through the blood and soul
+    const isPiercing = (card) => card.traits.includes("absolution");
+    const openers = getThreats(attackers.filter((card) => !isPiercing(card)), board);
+    const piercing = getWorstTurns(attackers.filter(isPiercing), board, openers);
     let outp = {};
-    for (let [tile, hits] of Object.entries(getThreats(attackers, board))) {
-        outp[tile] = getTurnDamage(hits) >= getHealth(board[tile]) ? "deadly" : "hit";
+    for (let [tile, damage] of Object.entries(getWorstTurns(attackers, board))) {
+        const { blood, soul } = board[tile].stats;
+        const isPierced = blood + soul > 0 && piercing[tile] >= blood + soul;
+        outp[tile] = isPierced || damage >= getHealth(board[tile]) ? "deadly" : "hit";
     }
     return outp;
 };
@@ -513,7 +535,7 @@ const takeDamage = (card, damage, { ignoresShield = false } = {}) => {
     // these save it once, then the blessing is gone
     const saviour = ["restoration", "preservation"].find((name) => hurt.traits.includes(name));
     if (!saviour) return { card: null, lost };
-    hurt.stats = saviour === "restoration" ? { ...restore(stats), attack: stats.attack + RESTORATION_ATTACK } : { ...stats, defense: 1 };
+    hurt.stats = saviour === "restoration" ? { ...restore(stats), attack: stats.attack + RESTORATION_ATTACK } : { ...stats, defense: Math.max(stats.defense, 1) };
     return { card: { ...hurt, traits: hurt.traits.filter((name) => name !== saviour) }, lost };
 };
 
@@ -550,6 +572,7 @@ export const resolveAttack = (board, from, to) => {
     const damage = getDamage(attacker, target, board);
     const isKill = hit(to, damage, { ignoresShield: attacker.traits.includes("absolution") });
     if (isKill && attacker.traits.includes("rapture")) blast(to, RAPTURE_DAMAGE, RAPTURE_REACH, (card) => card.side !== attacker.side);
+    const kills = fallen.length; // only what the attack itself killed
     const isPunished = target.traits.includes("retribution") && hit(from, RETRIBUTION_DAMAGE); // the attacker died to it
 
     // fallen can grow while this runs, one ruin can set off another
@@ -560,7 +583,7 @@ export const resolveAttack = (board, from, to) => {
     if (isKill && next[from]) {
         const card = next[from];
         const stats = card.traits.includes("harvest") ? restore(card.stats) : card.stats;
-        const growth = card.afflictions.includes("murder") ? 1 : 0;
+        const growth = card.afflictions.includes("murder") ? kills : 0;
         next[from] = { ...card, stats: { ...stats, attack: stats.attack + growth } };
     }
 
@@ -583,7 +606,7 @@ export const resolveAttack = (board, from, to) => {
         leftover[stat] = pool;
     }
 
-    return { board: next, leftover, damage, isKill, isPunished, fallen };
+    return { board: next, leftover, damage, isKill, kills, isPunished, fallen };
 };
 
 /** how much shield and blood a card gets back by itself every turn */

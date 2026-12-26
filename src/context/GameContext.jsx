@@ -253,7 +253,7 @@ export function GameProvider({ children }) {
 
     const attack = (from, to) => {
         const { side, key } = board[from];
-        const { board: nextBoard, leftover, damage, isKill, isPunished, fallen } = resolveAttack(board, from, to);
+        const { board: nextBoard, leftover, damage, isKill, kills, isPunished, fallen } = resolveAttack(board, from, to);
 
         saveForUndo();
         Animations.attack.begin(from, to);
@@ -263,7 +263,7 @@ export function GameProvider({ children }) {
         changeResources(side, ({ blood, soul, karma }) => ({
             blood: Math.min(blood + leftover.blood, RESOURCE_MAX),
             soul: Math.min(soul + leftover.soul, RESOURCE_MAX),
-            karma: Math.max(karma - getAttackKarma(board[from], isKill), 0),
+            karma: Math.max(karma - getAttackKarma(board[from], kills), 0),
         }));
         remember({ side, type: "attack", key, targetKey: board[to].key, from, to, damage, isKill, gone: fallen.map(({ id }) => id) });
         if (isPunished) remember({ side, type: "retribution", key, targetKey: board[to].key, to: from });
