@@ -3,42 +3,42 @@ import "./Spiel.css"
 import Tile from './Tile.jsx';
 import { useGame } from '../context/GameContext.jsx'
 import { createTooltip, destroyTooltip } from '../tooltip'
-import bloodbar0 from "../assets/FRAME FRAME/0.png"
-import bloodbar1 from "../assets/FRAME FRAME/1.png"
-import bloodbar2 from "../assets/FRAME FRAME/2.png"
-import bloodbar3 from "../assets/FRAME FRAME/3.png"
-import bloodbar4 from "../assets/FRAME FRAME/4.png"
-import bloodbar5 from "../assets/FRAME FRAME/5.png"
-import bloodbar6 from "../assets/FRAME FRAME/6.png"
-import bloodbar7 from "../assets/FRAME FRAME/7.png"
-import bloodbar8 from "../assets/FRAME FRAME/8.png"
-import bloodbar9 from "../assets/FRAME FRAME/9.png"
-import bloodbar10 from "../assets/FRAME FRAME/10.png"
-import soulbar0 from "../assets/FRAME FRAME SOUL/0.png"
-import soulbar1 from "../assets/FRAME FRAME SOUL/1.png"
-import soulbar2 from "../assets/FRAME FRAME SOUL/2.png"
-import soulbar3 from "../assets/FRAME FRAME SOUL/3.png"
-import soulbar4 from "../assets/FRAME FRAME SOUL/4.png"
-import soulbar5 from "../assets/FRAME FRAME SOUL/5.png"
-import soulbar6 from "../assets/FRAME FRAME SOUL/6.png"
-import soulbar7 from "../assets/FRAME FRAME SOUL/7.png"
-import soulbar8 from "../assets/FRAME FRAME SOUL/8.png"
-import soulbar9 from "../assets/FRAME FRAME SOUL/9.png"
-import soulbar10 from "../assets/FRAME FRAME SOUL/10.png"
-import karmabar0 from "../assets/FRAME FRAME KARMA/0.png"
-import karmabar1 from "../assets/FRAME FRAME KARMA/1.png"
-import karmabar2 from "../assets/FRAME FRAME KARMA/2.png"
-import karmabar3 from "../assets/FRAME FRAME KARMA/3.png"
-import karmabar4 from "../assets/FRAME FRAME KARMA/4.png"
-import karmabar5 from "../assets/FRAME FRAME KARMA/5.png"
-import karmabar6 from "../assets/FRAME FRAME KARMA/6.png"
-import karmabar7 from "../assets/FRAME FRAME KARMA/7.png"
-import karmabar8 from "../assets/FRAME FRAME KARMA/8.png"
-import karmabar9 from "../assets/FRAME FRAME KARMA/9.png"
-import karmabar10 from "../assets/FRAME FRAME KARMA/10.png"
-import tempkarma from "../assets/FRAME FRAME KARMA/new/1.png"
-import tempkarmaoff from "../assets/FRAME FRAME KARMA/new/0.png"
-import soultemp from "../assets/tempsoul1.png"
+import bloodbar0 from "../assets/ui/bars/blood/0.png"
+import bloodbar1 from "../assets/ui/bars/blood/1.png"
+import bloodbar2 from "../assets/ui/bars/blood/2.png"
+import bloodbar3 from "../assets/ui/bars/blood/3.png"
+import bloodbar4 from "../assets/ui/bars/blood/4.png"
+import bloodbar5 from "../assets/ui/bars/blood/5.png"
+import bloodbar6 from "../assets/ui/bars/blood/6.png"
+import bloodbar7 from "../assets/ui/bars/blood/7.png"
+import bloodbar8 from "../assets/ui/bars/blood/8.png"
+import bloodbar9 from "../assets/ui/bars/blood/9.png"
+import bloodbar10 from "../assets/ui/bars/blood/10.png"
+import soulbar0 from "../assets/ui/bars/soul/0.png"
+import soulbar1 from "../assets/ui/bars/soul/1.png"
+import soulbar2 from "../assets/ui/bars/soul/2.png"
+import soulbar3 from "../assets/ui/bars/soul/3.png"
+import soulbar4 from "../assets/ui/bars/soul/4.png"
+import soulbar5 from "../assets/ui/bars/soul/5.png"
+import soulbar6 from "../assets/ui/bars/soul/6.png"
+import soulbar7 from "../assets/ui/bars/soul/7.png"
+import soulbar8 from "../assets/ui/bars/soul/8.png"
+import soulbar9 from "../assets/ui/bars/soul/9.png"
+import soulbar10 from "../assets/ui/bars/soul/10.png"
+import karmabar0 from "../assets/ui/bars/karma/0.png"
+import karmabar1 from "../assets/ui/bars/karma/1.png"
+import karmabar2 from "../assets/ui/bars/karma/2.png"
+import karmabar3 from "../assets/ui/bars/karma/3.png"
+import karmabar4 from "../assets/ui/bars/karma/4.png"
+import karmabar5 from "../assets/ui/bars/karma/5.png"
+import karmabar6 from "../assets/ui/bars/karma/6.png"
+import karmabar7 from "../assets/ui/bars/karma/7.png"
+import karmabar8 from "../assets/ui/bars/karma/8.png"
+import karmabar9 from "../assets/ui/bars/karma/9.png"
+import karmabar10 from "../assets/ui/bars/karma/10.png"
+import tempkarma from "../assets/ui/bars/karma/border-full.png"
+import tempkarmaoff from "../assets/ui/bars/karma/border.png"
+import soultemp from "../assets/ui/bars/bar-border-filled.png"
 
 let BLOOD_BARS = {
     0: bloodbar0,
@@ -110,6 +110,47 @@ function Spiel(props) {
 
     return (
         <>
+            <div className="spiel-under">
+                <div className='rbar forecast'>
+                    <div style={{color:"white"}}>{forecast.peace}</div>
+                    <div style={{color:"white"}}>{forecast.roll}</div>
+                    <div style={{color:"white"}}>{forecast.territory}</div>
+                    <div style={{color:"white"}}>{forecast.leftover}</div>
+                    <div style={{color:"white"}}>{forecast.total}</div>
+                </div>
+                <div className='rbar bar-soul'>
+                    <div className='border-blood' style={{backgroundImage: `url(${game.karma == 100 ? tempkarma : tempkarmaoff})`}}></div>
+                    <div className='border-blood-under karma-under'></div>
+                    <div className="count-karma">{game.karma === 100 ? "" : game.karma}</div>
+                    <div className='innerbar inner-karma' style={{width: `${(game.karma / 100) * 100}%`}}></div>
+                    <div className="innertext innertext-karma">{KARMA_NAMES[Math.ceil(game.karma / 10)]}</div>
+                </div>
+                <div className='rbar bar-soul'>
+                    <div className='border-blood-under soul-under'></div>
+                    <div className='border-blood' style={{backgroundImage: `url(${SOUL_BARS[game.soul]})`}}></div>
+                    <div className='innerbar inner-soul' style={{width: `${(game.soul / 10) * 100}%`}}></div>
+                    <div className="innertext innertext-soul">{game.soul == 10 ? "CHARGED" : ""}</div>
+                </div>
+                <div className='rbar bar-blood'>
+                    <div className='border-blood-under'></div>
+                    <div className='border-blood' style={{backgroundImage: `url(${BLOOD_BARS[game.blood]})`}}></div>
+                    <div className='innerbar inner-blood' style={{width: `${(game.blood / 10) * 100}%`}}></div>
+                    <div className="innertext innertext-blood">{game.blood == 10 ? "ENGORGED" : ""}</div>
+                </div>
+                <button className="spiel-actions top-actions undo-action" style={{opacity: game.canUndo ? 1 : 0.5}} onClick={game.undo}>Undo</button>
+                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canImbue ? 1 : 0.5}} onClick={game.imbue}>Imbue</button>
+                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canEnchant ? 1 : 0.5}} onClick={game.enchant}>Enchant</button>
+                <button className={`spiel-actions top-actions slim-actions ${game.selected.summons === "blood" ? 'summoning' : ''}`} style={{opacity: game.canSummon("blood") ? 1 : 0.5}} onClick={() => game.summon("blood")}>Summon Blood</button>
+                <button className={`spiel-actions top-actions slim-actions ${game.selected.summons === "soul" ? 'summoning' : ''}`} style={{opacity: game.canSummon("soul") ? 1 : 0.5}} onClick={() => game.summon("soul")}>Summon Soul</button>
+                <button className="spiel-actions action-sunder" onClick={game.sunder}>Sunder</button>
+                <button className="spiel-actions action-sacrifice" onClick={game.sacrifice}>Sacrifice</button>
+                <button className="spiel-actions top-actions" style={{opacity: game.turn.points < 1 ? 0.5 : 1}}
+                    onClick={drawCardHandler}
+                    onMouseMove={(e) => createTooltip(e.clientX, e.clientY, "hello")}
+                    onMouseLeave={destroyTooltip}
+                >Draw</button>
+                <button className="spiel-actions top-actions" onClick={game.endTurn}>End Turn ({game.turn.points})</button>
+            </div>
             <div className='spiel'>
                 
                 {
@@ -122,48 +163,6 @@ function Spiel(props) {
                             styleOverride={{height: "calc(var(--au) * 63)", width: "calc(var(--au) * 63)", margin: "calc(var(--au) * 3)"}}
                     />))
                 }
-            </div>
-            <br/>
-            <div className="spiel-under">
-                <button className="spiel-actions top-actions" style={{opacity: game.turn.points < 1 ? 0.5 : 1}}
-                    onClick={drawCardHandler}
-                    onMouseMove={(e) => createTooltip(e.clientX, e.clientY, "hello")}
-                    onMouseLeave={destroyTooltip}
-                >Draw</button>
-                <button className="spiel-actions top-actions" onClick={game.endTurn}>End Turn ({game.turn.points})</button>
-                <button className="spiel-actions action-sunder" onClick={game.sunder}>Sunder</button>
-                <button className="spiel-actions action-sacrifice" onClick={game.sacrifice}>Sacrifice</button>
-                <button className={`spiel-actions top-actions slim-actions ${game.selected.summons === "blood" ? 'summoning' : ''}`} style={{opacity: game.canSummon("blood") ? 1 : 0.5}} onClick={() => game.summon("blood")}>Summon Blood</button>
-                <button className={`spiel-actions top-actions slim-actions ${game.selected.summons === "soul" ? 'summoning' : ''}`} style={{opacity: game.canSummon("soul") ? 1 : 0.5}} onClick={() => game.summon("soul")}>Summon Soul</button>
-                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canImbue ? 1 : 0.5}} onClick={game.imbue}>Imbue</button>
-                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canEnchant ? 1 : 0.5}} onClick={game.enchant}>Enchant</button>
-                <button className="spiel-actions top-actions undo-action" style={{opacity: game.canUndo ? 1 : 0.5}} onClick={game.undo}>Undo</button>
-                <div className='rbar bar-blood'>
-                    <div className='border-blood-under'></div>
-                    <div className='border-blood' style={{backgroundImage: `url(${BLOOD_BARS[game.blood]})`}}></div>
-                    <div className='innerbar inner-blood' style={{width: `${(game.blood / 10) * 100}%`}}></div>
-                    <div className="innertext innertext-blood">{game.blood == 10 ? "ENGORGED" : ""}</div>
-                </div>
-                <div className='rbar bar-soul'>
-                    <div className='border-blood-under soul-under'></div>
-                    <div className='border-blood' style={{backgroundImage: `url(${SOUL_BARS[game.soul]})`}}></div>
-                    <div className='innerbar inner-soul' style={{width: `${(game.soul / 10) * 100}%`}}></div>
-                    <div className="innertext innertext-soul">{game.soul == 10 ? "CHARGED" : ""}</div>
-                </div>
-                <div className='rbar bar-soul'>
-                    <div className='border-blood' style={{backgroundImage: `url(${game.karma == 100 ? tempkarma : tempkarmaoff})`}}></div>
-                    <div className='border-blood-under karma-under'></div>
-                    <div className="count-karma">{game.karma === 100 ? "" : game.karma}</div>
-                    <div className='innerbar inner-karma' style={{width: `${(game.karma / 100) * 100}%`}}></div>
-                    <div className="innertext innertext-karma">{KARMA_NAMES[Math.ceil(game.karma / 10)]}</div>
-                </div>
-                <div className='rbar bar-soul'>
-                    <div style={{color:"white"}}>{forecast.peace}</div>
-                    <div style={{color:"white"}}>{forecast.roll}</div>
-                    <div style={{color:"white"}}>{forecast.territory}</div>
-                    <div style={{color:"white"}}>{forecast.leftover}</div>
-                    <div style={{color:"white"}}>{forecast.total}</div>
-                </div>
             </div>
         </>
     )

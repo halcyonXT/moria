@@ -1,5 +1,5 @@
 const assets = import.meta.glob(
-    "/src/assets/**/*.{png,jpg,jpeg,webp,gif,svg}",
+    ["/src/assets/**/*.{png,jpg,jpeg,webp,gif,svg}", "!/src/assets/_source/**", "!/src/assets/_unused/**"],
     {
         eager: true,
         query: "?url",

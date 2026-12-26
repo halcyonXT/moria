@@ -1,12 +1,13 @@
 .spiel {
     width: 100%;
     height: 28%;
+    flex-shrink: 0;
     box-sizing: border-box;
     border-style: solid;
     border-width: calc(var(--au) * 16);
-    border-image-source: url('../assets/active-border.png');
+    border-image-source: url('../assets/ui/hand/border.png');
     border-image-slice: 100;
-    background-image: url('../assets/cardpart.png');
+    background-image: url('../assets/ui/hand/background.png');
     background-size: cover;
     background-position: center center;
     background-repeat: repeat-y;
@@ -46,7 +47,7 @@
     pointer-events: none;
     width: calc(100% + calc(var(--offset) * 2));
     height: calc(100% + calc(var(--offset) * 2));
-    background-image: url("../assets/inactive-border.png");
+    background-image: url("../assets/ui/hand/border-inactive.png");
     z-index: 5;
     background-size: cover;
     top: calc(0 - var(--offset));
@@ -54,34 +55,34 @@
 }
 
 .action-sacrifice {
-    background-image: url("../assets/sacrifice-idle.gif");
+    background-image: url("../assets/ui/buttons/sacrifice-idle.gif");
     background-size: cover;
     transition-duration: 0ms;
 }
 
 .action-sacrifice:hover {
-    background-image: url("../assets/sacrifice-hover.gif");
+    background-image: url("../assets/ui/buttons/sacrifice-hover.gif");
     background-size: cover;
 }
 
 .action-sacrifice:active {
-    background-image: url("../assets/sacrifice-hover.gif");
+    background-image: url("../assets/ui/buttons/sacrifice-hover.gif");
     background-size: cover;
     filter: brightness(0.3);
 }
 .action-sunder {
-    background-image: url("../assets/sunder-idle.gif");
+    background-image: url("../assets/ui/buttons/sunder-idle.gif");
     background-size: cover;
     transition-duration: 0ms;
 }
 
 .action-sunder:hover {
-    background-image: url("../assets/sunder-active.gif");
+    background-image: url("../assets/ui/buttons/sunder-hover.gif");
     background-size: cover;
 }
 
 .action-sunder:active {
-    background-image: url("../assets/sunder-active.gif");
+    background-image: url("../assets/ui/buttons/sunder-hover.gif");
     background-size: cover;
     filter: brightness(0.3);
 }
@@ -103,7 +104,7 @@
 .top-actions {
     border-style: solid;
     border-width: calc(var(--au) * 6);
-    border-image-source: url('../assets/button-border.png');
+    border-image-source: url('../assets/ui/buttons/border.png');
     border-image-slice: 40;
     background: black;
     font-size: calc(16 * var(--au));
@@ -168,7 +169,7 @@
 
 .spiel-under {
     --gp: calc(12 * var(--au));
-    margin-top: var(--gp);
+    margin: auto 0 var(--gp) 0; /* sits right above the hand */
     width: 100%;
     height: max-content;
     display: flex;
@@ -198,6 +199,12 @@
 
 
 
+.rbar.forecast {
+    height: max-content; /* all the numbers have to fit above the karma bar */
+    font-size: calc(12 * var(--au));
+    line-height: 1;
+}
+
 .bar-blood {
     background: black;
 }
@@ -205,7 +212,7 @@
     position: absolute;
     top: 0;
     left: 0;
-    background-image: url("../assets/tempbord1.png");
+    background-image: url("../assets/ui/bars/bar-border.png");
     background-size: contain;
     background-repeat: no-repeat;
     width: 100%;
@@ -217,7 +224,7 @@
     position: absolute;
     top: 0;
     left: 0;
-    background-image: url("../assets/underbar.gif");
+    background-image: url("../assets/ui/bars/blood-under.gif");
     background-size: contain;
     background-repeat: no-repeat;
     width: 100%;
@@ -228,11 +235,11 @@
 
 .karma-under {
     top: calc(var(--au) * 5);
-    background-image: url("../assets/underkarma2.gif") !important;
+    background-image: url("../assets/ui/bars/karma-under.gif") !important;
 }
 .soul-under {
 
-    background-image: url("../assets/underkarma.gif") !important;
+    background-image: url("../assets/ui/bars/soul-under.gif") !important;
 }
 
 .innerbar {
@@ -244,7 +251,7 @@
     width: 100%; /* your fill %, animate/update this */
     max-width: calc(100% - calc(2 * var(--pad)));
     background-color: red;
-    background-image: linear-gradient(to right, transparent calc(100% - (5 * var(--au))), black 100%), url("../assets/tempblood1.gif");
+    background-image: linear-gradient(to right, transparent calc(100% - (5 * var(--au))), black 100%), url("../assets/ui/bars/blood-fluid.gif");
     background-size: cover;
     background-repeat: no-repeat;
     background-position-x: 0%;
@@ -257,7 +264,7 @@
 
 .inner-soul {
     background-color: magenta;
-    background-image: linear-gradient(to right, transparent calc(100% - (5 * var(--au))), black 100%), url("../assets/soulfluid.gif");
+    background-image: linear-gradient(to right, transparent calc(100% - (5 * var(--au))), black 100%), url("../assets/ui/bars/soul-fluid.gif");
 }
 
 @keyframes slide {

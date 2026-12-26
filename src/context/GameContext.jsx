@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import SUNDER from '../assets/sunder.mp3';
-import SACRIFICE from '../assets/sacrifice.mp3';
+import SUNDER from '../assets/audio/sunder.mp3';
+import SACRIFICE from '../assets/audio/sacrifice.mp3';
 import Animations from './Animations';
 import { getVolume } from '../settings';
 import { getEnemyAction } from './enemyAI';

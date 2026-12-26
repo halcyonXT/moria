@@ -1,46 +1,46 @@
-import sentry from "./assets/sentry.gif"
-import knight from "./assets/knight.gif"
-import guard from "./assets/guard.gif"
-import fs from "./assets/fateseeker.gif"
-import gb from "./assets/gombrumm.gif"
-import ss from "./assets/spearshot.gif"
-import seer from "./assets/visionary.gif"
-import bbiron from "./assets/bbiron.gif"
-import abs from "./assets/absolon.gif"
-import she from "./assets/sherrif.gif"
-import ls from "./assets/lostsoul.gif"
-import raziel from './assets/raziel.gif'
-import magistrate from './assets/eidolon.gif'
-import blaspheme from './assets/blaspheme.gif'
-import rend from './assets/rend.gif'
-import xix from './assets/xix.gif'
-import wraith from './assets/wraith.gif'
-import impaler from './assets/impaler.gif'
-import apparition from './assets/apparittion.gif'
-import despot from './assets/despot.gif'
-import excess from './assets/excess.png'
-import penance from './assets/penance.gif'
-import glutton from './assets/glutton.gif'
-import forgemaster from './assets/forgemaster.gif'
-import rattle from './assets/rattle.gif'
-import deadweight from './assets/deadweightt.gif'
-import elk from './assets/elk.gif'
-import skeleton from './assets/skeleton.gif'
-import owl from './assets/owl.gif'
-import soullegendary from './assets/soullegendary.gif'
-import prophet from './assets/prophet.gif'
-import ozon from './assets/ozon.gif'
-import jenstrinity from './assets/jenstrinity.gif'
-import overascended from './assets/overascended.gif'
-import hallowaythird from './assets/hallowaythird.gif'
-import scarecrow from './assets/_characters/scarecrow.gif'
-import nomad from './assets/_characters/nomad.gif'
-import cheetah from './assets/_characters/cheetah.gif'
-import kingsman from './assets/_characters/kingsman.gif'
-import legate from './assets/_characters/legate.gif'
-import striker from './assets/_characters/striker.gif'
-import mother from './assets/_characters/mother.gif'
-import placeholder from './assets/placeholder.png'
+import sentry from "./assets/cards/sentry.gif"
+import paladin from "./assets/cards/paladin.gif"
+import guard from "./assets/cards/guard.gif"
+import fateseeker from "./assets/cards/fateseeker.gif"
+import gombrumm from "./assets/cards/gombrumm.gif"
+import spearshot from "./assets/cards/spearshot.gif"
+import seer from "./assets/cards/seer.gif"
+import brotherIron from "./assets/cards/brother-iron.gif"
+import absolonVane from "./assets/cards/absolon-vane.gif"
+import sheriff from "./assets/cards/sheriff.gif"
+import lostSoul from "./assets/cards/lost-soul.gif"
+import fatherRaziel from './assets/cards/father-raziel.gif'
+import primarchPike from './assets/cards/primarch-pike.gif'
+import wretchedAzarOld from './assets/cards/wretched-azar-old.gif'
+import brotherSever from './assets/cards/brother-sever.gif'
+import xixReborn from './assets/cards/xix-reborn.gif'
+import ashkaraiNeo from './assets/cards/ashkarai-neo.gif'
+import wretchedAzar from './assets/cards/wretched-azar.gif'
+import apparition from './assets/cards/apparition.gif'
+import despot from './assets/cards/despot.gif'
+import excess from './assets/cards/excess.png'
+import penance from './assets/cards/penance.gif'
+import glutton from './assets/cards/glutton.gif'
+import forgemaster from './assets/cards/forgemaster.gif'
+import nineLifeBishop from './assets/cards/nine-life-bishop.gif'
+import deadweight from './assets/cards/deadweight.gif'
+import elk from './assets/cards/elk.gif'
+import skeleton from './assets/cards/skeleton.gif'
+import owl from './assets/cards/owl.gif'
+import hallowaySecond from './assets/cards/halloway-second.gif'
+import firstProphet from './assets/cards/first-prophet.gif'
+import ozon from './assets/cards/ozon.gif'
+import jensTrinity from './assets/cards/jens-trinity.gif'
+import mawBurgeon from './assets/cards/maw-burgeon.gif'
+import raspOzel from './assets/cards/rasp-ozel.gif'
+import oldScarecrow from './assets/cards/old-scarecrow.gif'
+import nomad from './assets/cards/nomad.gif'
+import cheetah from './assets/cards/cheetah.gif'
+import archwarden from './assets/cards/archwarden.gif'
+import legate from './assets/cards/legate.gif'
+import strikerMage from './assets/cards/striker-mage.gif'
+import motherTheodora from './assets/cards/mother-theodora.gif'
+import placeholder from './assets/cards/placeholder.png'
 
 
 const CARDS = {
@@ -52,7 +52,7 @@ const CARDS = {
         soul: 1,
         blood: 7,
         range: 3,
-        image: hallowaythird,
+        image: raspOzel,
         rarity: 0,
     },
     "hallowaythird": {
@@ -63,7 +63,7 @@ const CARDS = {
         soul: 1,
         blood: 7,
         range: 3,
-        image: hallowaythird,
+        image: raspOzel,
         rarity: 4,
     },
     "overascended": {
@@ -74,7 +74,7 @@ const CARDS = {
         soul: 0,
         blood: 11,
         range: 1,
-        image: overascended,
+        image: mawBurgeon,
         rarity: 4,
     },
     "jenstrinity": {
@@ -85,7 +85,7 @@ const CARDS = {
         soul: 9,
         blood: 0,
         range: 1,
-        image: jenstrinity,
+        image: jensTrinity,
         rarity: 0,
     },
     "prophet": {
@@ -96,7 +96,7 @@ const CARDS = {
         soul: 0,
         blood: 6,
         range: 4,
-        image: prophet,
+        image: firstProphet,
         rarity: 4,
     },
     "halloway": {
@@ -107,7 +107,7 @@ const CARDS = {
         soul: 6,
         blood: 4,
         range: 2,
-        image: soullegendary,
+        image: hallowaySecond,
         rarity: 4,
     },
     "owl": {
@@ -162,7 +162,7 @@ const CARDS = {
     //     soul: 2,
     //     blood: 4,
     //     range: 2,
-    //     image: rattle,
+    //     image: nineLifeBishop,
     //     rarity: 126,
     // },
     "forgemaster": {
@@ -239,7 +239,7 @@ const CARDS = {
         soul: 7,
         blood: 0,
         range: 3,
-        image: wraith,
+        image: ashkaraiNeo,
         rarity: 0,
     },
     "xix": {
@@ -250,7 +250,7 @@ const CARDS = {
         soul: 8,
         blood: 0,
         range: 4,
-        image: xix,
+        image: xixReborn,
         rarity: 0,
     },
     "sever": {
@@ -261,7 +261,7 @@ const CARDS = {
         soul: 1,
         blood: 6,
         range: 2,
-        image: rend,
+        image: brotherSever,
         rarity: 0,
     },
     "blaspheme": {
@@ -272,7 +272,7 @@ const CARDS = {
         soul: 1,
         blood: 5,
         range: 1,
-        image: impaler,
+        image: wretchedAzar,
         rarity: 0,
     },
     "magistrate": {
@@ -283,7 +283,7 @@ const CARDS = {
         soul: 10,
         blood: 0,
         range: 2,
-        image: magistrate,
+        image: primarchPike,
         rarity: 0,
     },
     "raziel": {
@@ -294,7 +294,7 @@ const CARDS = {
         soul: 0,
         blood: 10,
         range: 1,
-        image: raziel,
+        image: fatherRaziel,
         rarity: 0,
     },
     "lostsoul": {
@@ -305,7 +305,7 @@ const CARDS = {
         soul: 1,
         blood: 0,
         range: 3,
-        image: ls,
+        image: lostSoul,
         rarity: 80,
     },
     "sherrif": {
@@ -316,7 +316,7 @@ const CARDS = {
         soul: 1,
         blood: 2,
         range: 1,
-        image: she,
+        image: sheriff,
         rarity: 80,
     },
     "absolon": {
@@ -327,7 +327,7 @@ const CARDS = {
         soul: 7,
         blood: 0,
         range: 2,
-        image: abs,
+        image: absolonVane,
         rarity: 4,
     },
     "bbiron": {
@@ -338,7 +338,7 @@ const CARDS = {
         soul: 0,
         blood: 6,
         range: 1,
-        image: bbiron,
+        image: brotherIron,
         rarity: 0,
     },
     "spearshot": {
@@ -349,7 +349,7 @@ const CARDS = {
         soul: 1,
         blood: 1,
         range: 3,
-        image: ss,
+        image: spearshot,
         rarity: 80,
     },
     "gombrumm": {
@@ -360,7 +360,7 @@ const CARDS = {
         soul: 4,
         blood: 0,
         range: 1,
-        image: gb,
+        image: gombrumm,
         rarity: 30,
     },
     "fateseeker": {
@@ -371,7 +371,7 @@ const CARDS = {
         soul: 3,
         blood: 1,
         range: 2,
-        image: fs,
+        image: fateseeker,
         rarity: 30,
     },
     "sentry": {
@@ -415,7 +415,7 @@ const CARDS = {
         soul: 3,
         blood: 4,
         range: 2,
-        image: knight,
+        image: paladin,
         rarity: 30,
     },
     "scarecrow": {
@@ -426,7 +426,7 @@ const CARDS = {
         soul: 3,
         blood: 0,
         range: 1,
-        image: scarecrow,
+        image: oldScarecrow,
         rarity: 80,
     },
     "nomad": {
@@ -459,7 +459,7 @@ const CARDS = {
         soul: 4,
         blood: 0,
         range: 1,
-        image: kingsman,
+        image: archwarden,
         rarity: 30,
     },
     "legate": {
@@ -481,7 +481,7 @@ const CARDS = {
         soul: 4,
         blood: 0,
         range: 4,
-        image: striker,
+        image: strikerMage,
         rarity: 4,
     },
     "mother": {
@@ -492,7 +492,7 @@ const CARDS = {
         soul: 6,
         blood: 0,
         range: 1,
-        image: mother,
+        image: motherTheodora,
         rarity: 4,
     },
     // ---------- placeholders, they need a name and an image ----------

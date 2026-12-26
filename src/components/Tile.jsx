@@ -1,13 +1,13 @@
 import React from 'react'
-import in1 from "../assets/newinner1.png"
-import in2 from "../assets/newinner2.png"
-import in3 from "../assets/newinner3.png"
-import ov1 from "../assets/over1.png"
-import ov2 from "../assets/over2.png"
-import ov3 from "../assets/over3.png"
-import ov4 from "../assets/over4.png"
-import bactive from "../assets/tileborder-openbottom.png"
-import binactive from "../assets/thinborder-in.png"
+import in1 from "../assets/ui/tile/pattern-1.png"
+import in2 from "../assets/ui/tile/pattern-2.png"
+import in3 from "../assets/ui/tile/pattern-3.png"
+import ov1 from "../assets/ui/tile/shade-1.png"
+import ov2 from "../assets/ui/tile/shade-2.png"
+import ov3 from "../assets/ui/tile/shade-3.png"
+import ov4 from "../assets/ui/tile/shade-4.png"
+import bactive from "../assets/ui/tile/border.png"
+import binactive from "../assets/ui/tile/border-empty.png"
 import { CARDS } from '../cards'
 import { useGame } from '../context/GameContext'
 import { AFFLICTIONS, TRAITS } from '../effects'

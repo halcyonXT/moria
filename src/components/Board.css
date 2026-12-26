@@ -27,7 +27,7 @@
     transition-timing-function: ease-out;
     border-style: solid;
     border-width: calc(var(--au) * 8);
-    border-image-source: url('../assets/tileborder-openbottom.png');
+    border-image-source: url('../assets/ui/tile/border.png');
     border-image-slice: 55; /* 93 is the old one */
     border-color: transparent !important;
     outline: none !important;
@@ -133,7 +133,7 @@
     z-index: 999999999999 !important;
     transform: scale(1.1);
     animation: shiver 2000ms linear 0s infinite normal;
-    border-image-source: url('../assets/tileborder-triple.png') !important;
+    border-image-source: url('../assets/ui/tile/border-selected.png') !important;
 }
 
 /* .tile.selected > .card-wrapper > .card-mid {
@@ -230,13 +230,13 @@
 /* the left eye, --eye is the color of the number that replaces it */
 .card-blessings {
     --eye: 150, 255, 180;
-    background-image: url("../assets/tile-slotblessing.png");
+    background-image: url("../assets/ui/tile/eye-blessings.png");
 }
 
 /* the right eye */
 .card-curses {
     --eye: 255, 140, 150;
-    background-image: url("../assets/tile-slotcurse.png");
+    background-image: url("../assets/ui/tile/eye-curses.png");
 }
 
 .card-karma.has-any {
@@ -267,7 +267,7 @@
     max-height: 72%;
     display: flex;
     justify-content: space-between;
-    background: url("../assets/tile-statsslot.png");
+    background: url("../assets/ui/tile/stat-slot.png");
     background-repeat: no-repeat;
     background-size: cover;
 }
@@ -457,19 +457,19 @@
 }
 
 .card-stats > .attack > .icon {
-    background-image: url("../assets/tile-statattack.png")
+    background-image: url("../assets/ui/tile/stat-attack.png")
 }
 .card-stats > .soul > .icon {
-    background-image: url("../assets/tile-statsoul.png")
+    background-image: url("../assets/ui/tile/stat-soul.png")
 }
 .card-stats > .range > .icon {
-    background-image: url("../assets/tile-statrange.png")
+    background-image: url("../assets/ui/tile/stat-range.png")
 }
 .card-stats > .blood > .icon {
-    background-image: url("../assets/tile-statblood.png")
+    background-image: url("../assets/ui/tile/stat-blood.png")
 }
 .card-stats > .defend > .icon {
-    background-image: url("../assets/tile-statdefense.png")
+    background-image: url("../assets/ui/tile/stat-defense.png")
 }
 
 .card-stats > .soul {

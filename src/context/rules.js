@@ -14,9 +14,9 @@ export const POINT_COST = { draw: 1, place: 1, move: 0.5, attack: 1, consume: 1,
 export const RESOURCE_MAX = 10;
 export const KARMA_MAX = 100;
 export const KARMA_START = 70;
-export const KARMA_COST = { blood: 15, soul: 20 }; // blood is sacrifice, soul is sunder
-export const ATTACK_KARMA = 2; // every attack
-export const KILL_KARMA = 3; // on top of that, if it kills
+export const KARMA_COST = { blood: 10, soul: 15 }; // blood is sacrifice, soul is sunder
+export const ATTACK_KARMA = 1; // every attack
+export const KILL_KARMA = 2; // on top of that, if it kills
 const PEACE_KARMA = 3;
 export const LEFTOVER_KARMA = 2; // for every point you didn't spend
 const TERRITORY_KARMA = 3; // the most you can gain or lose from territory
@@ -237,9 +237,9 @@ export const getTerritory = (tints) => {
 
 // ---------- karma ----------
 
-/** luck is 0 to 1. Fate pulls everyone to the middle: rolls 1 to 3 at no karma, -1 to 1 at 50, -3 to -1 at 100 */
+/** luck is 0 to 1. Fate pulls everyone to the middle: rolls 4 to 6 at no karma, 1 to 3 at 50, -2 to 0 at 100 */
 const getKarmaRoll = (karma, luck) => {
-    const middle = Math.round(2 - karma / 25);
+    const middle = Math.round(5 - karma * 0.06);
     return middle - 1 + Math.floor(luck * 3);
 };
 

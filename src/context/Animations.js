@@ -1,6 +1,6 @@
 
-import SACRIFICE_GIF from "../assets/sacrifice.gif"
-import SUNDER_GIF from '../assets/sundernew.gif';
+import SACRIFICE_GIF from "../assets/effects/sacrifice.gif"
+import SUNDER_GIF from '../assets/effects/sunder.gif';
 
 export default {
 
