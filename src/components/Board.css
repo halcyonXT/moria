@@ -234,13 +234,13 @@
 
 /* the left eye, --eye is the outline of the number that replaces it */
 .card-blessings {
-    --eye: 40, 255, 110;
+    --eye: 95, 225, 135;
     background-image: url("../assets/ui/tile/eye-blessings.png");
 }
 
 /* the right eye */
 .card-curses {
-    --eye: 255, 35, 60;
+    --eye: 235, 85, 100;
     background-image: url("../assets/ui/tile/eye-curses.png");
 }
 
@@ -259,7 +259,6 @@
     color: black;
     -webkit-text-stroke: calc(3 * var(--au)) rgb(var(--eye));
     paint-order: stroke fill; /* the outline goes behind the number, otherwise it eats into it */
-    text-shadow: 0 0 calc(3 * var(--au)) rgb(var(--eye)), 0 0 calc(7 * var(--au)) rgb(var(--eye));
     font-size: calc(13 * var(--au));
     line-height: 0;
     transform: scale(0.9); /* a bit bigger than the eye it replaces */

@@ -7,6 +7,7 @@ import ov2 from "../assets/ui/tile/shade-2.png"
 import ov3 from "../assets/ui/tile/shade-3.png"
 import ov4 from "../assets/ui/tile/shade-4.png"
 import bactive from "../assets/ui/tile/border.png"
+import bbinactive from "../assets/ui/tile/border-inactive.png"
 import binactive from "../assets/ui/tile/border-empty.png"
 import { CARDS } from '../cards'
 import { useGame } from '../context/GameContext'
@@ -78,7 +79,7 @@ function Tile(props) {
                 marginBottom: `${gap}`, 
                 marginRight: `${gap}`, 
                 height: `calc(100% / ${props.size} - ${gap}`, 
-                borderImageSource: body ? ((ctx.turn.side === "blue") ? `url("${bactive}")` : `url("${binactive}")`) : `url("${binactive}")`, // is there a character on this field or not
+                borderImageSource: body ? ((ctx.turn.side === "blue") ? `url("${bactive}")` : `url("${bbinactive}")`) : `url("${binactive}")`, // is there a character on this field or not
                 ...(isPoppingUp ? { animationDelay: `${props.popUpDelay ?? 0}ms` } : {}),
                 ...props.styleOverride
             }}>

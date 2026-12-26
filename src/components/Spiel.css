@@ -138,12 +138,11 @@
     box-sizing: border-box;
     padding: calc(2 * var(--au));
     border: calc(1 * var(--au)) solid rgb(var(--point), 0.35);
-    transition: border-color 200ms, box-shadow 200ms;
+    transition: border-color 200ms;
 }
 
 .point.filled {
     border-color: rgb(var(--point));
-    box-shadow: 0 0 calc(6 * var(--au)) rgb(var(--point), 0.6);
 }
 
 .point-fill {
@@ -251,10 +250,58 @@
 
 
 
-.rbar.forecast {
-    height: max-content; /* all the numbers have to fit above the karma bar */
-    font-size: calc(12 * var(--au));
+/* ---------- what karma changes by when the turn ends ---------- */
+
+.forecast {
+    width: 97%;
+    margin-left: 1.5%;
+    display: flex;
+    justify-content: space-between;
+}
+
+.forecast-part {
+    --mood: 130, 130, 130;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: calc(5 * var(--au));
     line-height: 1;
+}
+
+.forecast-part.good {
+    --mood: 90, 230, 130;
+}
+
+.forecast-part.bad {
+    --mood: 255, 70, 80;
+}
+
+.forecast-part.total {
+    border-left: calc(1 * var(--au)) solid rgb(66, 66, 66);
+}
+
+.forecast-name {
+    font-size: calc(9 * var(--au));
+    color: #888;
+}
+
+.forecast-value {
+    font-size: calc(15 * var(--au));
+    color: rgb(var(--mood));
+}
+
+.forecast-part.total .forecast-name {
+    color: #CCC;
+}
+
+.forecast-part.total .forecast-value {
+    font-size: calc(19 * var(--au));
+}
+
+/* on the enemy's turn it's about their karma, not yours */
+.forecast-red .forecast-name {
+    color: rgb(170, 60, 60) !important;
 }
 
 .bar-blood {
@@ -286,8 +333,9 @@
 }
 
 .karma-under {
-    top: calc(var(--au) * 5);
-    background-image: url("../assets/ui/bars/karma-under.gif") !important;
+    top: calc(var(--au) * 0);
+    background-image: url("../assets/ui/bars/karma-under.apng") !important;
+    opacity: 0.55;
 }
 .soul-under {
 

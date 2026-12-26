@@ -4,6 +4,7 @@ import Tile from './Tile.jsx';
 import { useGame } from '../context/GameContext.jsx'
 import { createTooltip, destroyTooltip } from '../tooltip'
 import Points from './Points'
+import Forecast from './Forecast'
 import bloodbar0 from "../assets/ui/bars/blood/0.png"
 import bloodbar1 from "../assets/ui/bars/blood/1.png"
 import bloodbar2 from "../assets/ui/bars/blood/2.png"
@@ -94,31 +95,19 @@ let KARMA_NAMES = {
     0: "CURSED",
 }
 
-const FORECAST_DEFAULT = {territory: 0, roll: 0, peace: 0, leftover: 0, total: 0};
 let animated_pool = {};
 
 function Spiel(props) {
     const game = useGame();
-    const [forecast, setForecast] = React.useState({...FORECAST_DEFAULT});
 
     const drawCardHandler = () => {
         game.draw();
     }
 
-    React.useEffect(() => {
-        setForecast(game.forecast);
-    }, [game.forecast]);
-
     return (
         <>
             <div className="spiel-under">
-                <div className='rbar forecast'>
-                    <div style={{color:"white"}}>{forecast.peace}</div>
-                    <div style={{color:"white"}}>{forecast.roll}</div>
-                    <div style={{color:"white"}}>{forecast.territory}</div>
-                    <div style={{color:"white"}}>{forecast.leftover}</div>
-                    <div style={{color:"white"}}>{forecast.total}</div>
-                </div>
+                <Forecast />
                 <div className='rbar bar-soul'>
                     <div className='border-blood' style={{backgroundImage: `url(${game.karma == 100 ? tempkarma : tempkarmaoff})`}}></div>
                     <div className='border-blood-under karma-under'></div>
