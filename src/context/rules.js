@@ -84,7 +84,9 @@ const PACTS = {
     murder: {},
     ruin: { attack: 2 },
 };
-const PACT_CHANCE = { calm: 0.2, cursed: 0.6 }; // that one of the choices is a pact, at full karma and at none
+// how likely it is that one of the choices is a pact. They bail you out: at full karma it's always "calm", at no karma it's "cursed",
+// and up to "desperate" if you don't have much soul either
+const PACT_CHANCE = { calm: 0.15, cursed: 0.6, desperate: 0.9 };
 const PACTS_MAX = 2; // per card
 const EGO_KARMA = 3; // what it costs its side every turn
 const FEAR_DAMAGE = 2;
@@ -740,8 +742,12 @@ const rollBlessingTier = (power) => {
     return "minor";
 };
 
-/** the lower your karma, the more often a Hollow offers a deal */
-const getPactChance = (luck) => PACT_CHANCE.cursed + (PACT_CHANCE.calm - PACT_CHANCE.cursed) * (luck / KARMA_MAX);
+/** the lower your karma and soul, the more often a Hollow offers a deal. Soul only matters when karma is low, so tiny enchants aren't a cheap way to farm pacts */
+const getPactChance = (soul, luck) => {
+    const { calm, cursed, desperate } = PACT_CHANCE;
+    const worst = desperate + (cursed - desperate) * (soul / RESOURCE_MAX);
+    return calm + (worst - calm) * clamp(1 - luck / KARMA_MAX, 0, 1);
+};
 
 /** what to expect from an enchant. The tiers are for every choice and add up to 1 with nothing, rite and pact are for one of the choices */
 export const getEnchantOdds = (soul, luck) => {
@@ -758,7 +764,7 @@ export const getEnchantOdds = (soul, luck) => {
         outp.major += major / SAMPLES;
         outp.minor += (isWeak ? 0 : 1 - grand - major) / SAMPLES;
     }
-    return { ...outp, pact: getPactChance(luck), soul: [0, 1].map((roll) => getSoulBonus(soul, getYield(luck, roll))) };
+    return { ...outp, pact: getPactChance(soul, luck), soul: [0, 1].map((roll) => getSoulBonus(soul, getYield(luck, roll))) };
 };
 
 const rollBlessings = (card, power) => {
@@ -775,8 +781,8 @@ const rollBlessings = (card, power) => {
     return outp;
 };
 
-const rollPact = (card, luck) => {
-    if (Math.random() >= getPactChance(luck)) return null;
+const rollPact = (card, soul, luck) => {
+    if (Math.random() >= getPactChance(soul, luck)) return null;
     return pickRandom(Object.keys(PACTS).filter((name) => !RITES.includes(name) && canReceive(card, name)));
 };
 
@@ -808,7 +814,7 @@ export const getEnchantOptions = (card, soul, luck, rate = getYield(luck)) => {
     const options = rollBlessings(card, power).map((blessing) => ({ blessing, soulGain, card: bless(filled, blessing) }));
     if (options.length === 0) options.push({ soulGain, card: filled }); // too weak for a blessing, it still gets the soul
 
-    const pact = rollPact(card, luck);
+    const pact = rollPact(card, soul, luck);
     const rite = rollRite(card, power);
     const special = [rite, pact].filter(Boolean).map((name) => (
         name in PACTS ? { pact: name, soulGain, card: signPact(filled, name) } : { blessing: name, soulGain, card: bless(filled, name) }

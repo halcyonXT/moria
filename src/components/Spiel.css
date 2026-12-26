@@ -208,7 +208,7 @@
 }
 
 .offer-option.rite, .effect-row.rite {
-    --prism: linear-gradient(100deg, white, rgb(255, 170, 215), rgb(205, 175, 255), white, rgb(165, 205, 255), rgb(165, 255, 220), white, rgb(255, 240, 160), white) 0 0 / 300% 100%;
+    --prism: linear-gradient(90deg, white, rgb(255, 170, 215), rgb(205, 175, 255), white, rgb(165, 205, 255), rgb(165, 255, 220), white, rgb(255, 240, 160), white) 0 0 / 300% 100%;
 }
 
 .rite :is(.offer-name, .offer-symbol, .offer-symbol.pact, .effect-name, .effect-symbol) {
@@ -386,7 +386,7 @@
 
 .spiel-under {
     --gp: calc(11 * var(--au));
-    margin: 0 0 calc(2 * var(--au)) 0; /* sits right above the points and the hand */
+    margin: 0 0 calc(9 * var(--au)) 0; /* the gap between the buttons and the points */
     width: 100%;
     height: max-content;
     display: flex;

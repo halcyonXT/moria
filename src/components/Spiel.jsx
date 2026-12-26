@@ -127,7 +127,7 @@ const getEnchantTooltip = ({ soul, enchantOdds }) => {
         + `Minor ${percent(minor)}\nMajor ${percent(major)}\nGrand ${percent(grand)}\n\n`
         + (rite > 0 ? `Chance that a rite is offered ${percent(rite)}\n` : "")
         + `Chance that a pact is offered ${percent(pact)}\n\n`
-        + "More soul and better karma, better blessings. Worse karma, more pacts.";
+        + "More soul and better karma, better blessings. The worse off you are, the more pacts.";
 };
 
 const getSummonTooltip = (type) => `Needs a full bar of ${type}. The better your karma, the stronger the one who answers.`;
