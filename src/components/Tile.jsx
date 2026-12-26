@@ -27,7 +27,7 @@ const overs = {
     3: ov4
 }
 
-// gap change
+// gap change -
 // 20th OCT 2026 - was on 2.55%, ran perfectly fine, changed to X (next entry)
 // 21th OCT 2026 - was on 2.15%, ran perfectly fine, changed to X (next entry) (because of board size 10 attempt)
 const gap = "0.95%";
