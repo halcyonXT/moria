@@ -1,7 +1,7 @@
 import React from 'react'
 import { useGame } from '../context/GameContext'
 import { CARDS } from '../cards'
-import { TRAITS } from '../effects'
+import { AFFLICTIONS, TRAITS } from '../effects'
 
 const ENEMY = "red";
 
@@ -23,7 +23,10 @@ const DESCRIPTIONS = {
     sacrifice: ({ key }) => `Sacrificed ${getName(key)}`,
     sunder: ({ key }) => `Sundered ${getName(key)}`,
     imbue: ({ key }) => `Imbued ${getName(key)}`,
-    enchant: ({ key, blessing }) => `Enchanted ${getName(key)}${blessing ? ` with ${TRAITS[blessing].name}` : ""}`,
+    enchant: ({ key, blessing, pact }) => {
+        const effect = TRAITS[blessing] ?? AFFLICTIONS[pact];
+        return `Enchanted ${getName(key)}${effect ? ` with ${effect.name}` : ""}`;
+    },
     contingency: ({ key }) => `${getName(key)} died, karma too low`,
 }
 

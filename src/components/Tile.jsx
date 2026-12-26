@@ -6,11 +6,19 @@ import ov1 from "../assets/ui/tile/shade-1.png"
 import ov2 from "../assets/ui/tile/shade-2.png"
 import ov3 from "../assets/ui/tile/shade-3.png"
 import ov4 from "../assets/ui/tile/shade-4.png"
-import bactive from "../assets/ui/tile/border.png"
-import bbinactive from "../assets/ui/tile/border-inactive.png"
-import binactive from "../assets/ui/tile/border-empty.png"
+import empty from "../assets/ui/tile/border-empty.png"
+import common from "../assets/ui/tile/border.png"
+import commonInactive from "../assets/ui/tile/border-inactive.png"
+import commonEnemy from "../assets/ui/tile/enemy-border.png"
+import uncommon from "../assets/ui/tile/border-uncommon.png"
+import uncommonInactive from "../assets/ui/tile/border-uncommon-inactive.png"
+import uncommonEnemy from "../assets/ui/tile/enemy-border-uncommon.png"
+import rare from "../assets/ui/tile/border-rare.png"
+import rareInactive from "../assets/ui/tile/border-rare-inactive.png"
+import rareEnemy from "../assets/ui/tile/enemy-border-rare.png"
 import { CARDS } from '../cards'
 import { useGame } from '../context/GameContext'
+import { getEnchants, getTier } from '../context/rules'
 import { AFFLICTIONS, TRAITS } from '../effects'
 import Eye from './Eye'
 import Bars from './Bars'
@@ -27,6 +35,24 @@ const overs = {
     3: ov4
 }
 
+// inactive is for your cards on the enemy's turn
+const COMMON_BORDERS = { active: common, inactive: commonInactive, enemy: commonEnemy };
+const RARE_BORDERS = { active: rare, inactive: rareInactive, enemy: rareEnemy };
+const BORDERS = {
+    common: COMMON_BORDERS,
+    uncommon: { active: uncommon, inactive: uncommonInactive, enemy: uncommonEnemy },
+    rare: RARE_BORDERS,
+    summon: RARE_BORDERS, // until summons get their own
+    hollow: COMMON_BORDERS,
+}
+
+const getBorder = (card, turnSide) => {
+    if (!card) return empty;
+    const borders = BORDERS[getTier(card.key)];
+    if (card.side === "red") return borders.enemy;
+    return turnSide === "blue" ? borders.active : borders.inactive;
+}
+
 // gap change -
 // 20th OCT 2026 - was on 2.55%, ran perfectly fine, changed to X (next entry)
 // 21th OCT 2026 - was on 2.15%, ran perfectly fine, changed to X (next entry) (because of board size 10 attempt)
@@ -40,7 +66,8 @@ function Tile(props) {
     const [bg, setBg] = React.useState(inners[~~(Math.random() * (Object.keys(inners)).length)]);
     const [bg1, setBg1] = React.useState(overs[~~(Math.random() * 4)]);
     const body = props.card ?? ctx.board[props.index] ?? null;
-    const enchants = body?.traits.filter((name) => !TRAITS[name].isInnate).length; // the ones it was born with don't count
+    const enchants = body ? getEnchants(body).length : 0; // the ones it was born with don't count
+    const hasPact = body?.afflictions.some((name) => AFFLICTIONS[name].isPact);
 
     React.useEffect(() => {
         if (props.isInSpiel) {
@@ -48,8 +75,10 @@ function Tile(props) {
         }
     }, [])
 
-    // only on the board, shows if the other side can reach this card
+    // only on the board, shows if the other side can reach this card, or how hard you'd hit it if you're about to attack
     const markElement = (() => {
+        const preview = ctx.previews[props.index];
+        if (preview) return <div className={`card-mark preview ${preview.isKill ? 'kill' : ''}`}>{preview.isKill && "\u2620\uFE0E"}{preview.damage}</div>
         const mark = ctx.marks[props.index];
         if (!body || !mark) return <></>;
         return <div className={`card-mark ${mark}`}>{mark === "deadly" ? "\u2620\uFE0E" : "\u2694\uFE0E"}</div>
@@ -65,6 +94,7 @@ function Tile(props) {
                 ${body?.side === 'red' ? 'enemy' : ''}
                 ${enchants === 1 ? 'holographic' : ''}
                 ${enchants > 1 ? 'polychrome' : ''}
+                ${hasPact ? 'pact' : ''}
                 ${!body ? (ctx.tints[props.index] ?? '') : ''}
             `
             } 
@@ -79,7 +109,7 @@ function Tile(props) {
                 marginBottom: `${gap}`, 
                 marginRight: `${gap}`, 
                 height: `calc(100% / ${props.size} - ${gap}`, 
-                borderImageSource: body ? ((ctx.turn.side === "blue") ? `url("${bactive}")` : `url("${bbinactive}")`) : `url("${binactive}")`, // is there a character on this field or not
+                borderImageSource: `url("${getBorder(body, ctx.turn.side)}")`,
                 ...(isPoppingUp ? { animationDelay: `${props.popUpDelay ?? 0}ms` } : {}),
                 ...props.styleOverride
             }}>
@@ -92,6 +122,7 @@ function Tile(props) {
                         }
                         <div className='card-wrapper'>
                             <div className="card-top">
+                                {hasPact && <img src={CARDS[body.key].image} className="card-ghost" />}
                                 <img src={CARDS[body.key].image} className="card-top-inner" />
                             </div>
                             <div className={`card-mid ${CARDS[body.key].name.length > 14 ? 'long-name' : ''}`} style={props.isInSpiel ? {fontSize: "calc(7.35 * var(--au))"} : {}}>

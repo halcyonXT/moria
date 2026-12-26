@@ -21,8 +21,9 @@ export default {
             subject.prepend(img);
 
             let anim2 = subject.animate([
-                { border: "var(--au) solid transparent" },
-                { border: "var(--au) solid transparent" },
+                // it gets bigger than its tile, without pointerEvents it would block clicks on the cards around it
+                { border: "var(--au) solid transparent", pointerEvents: "none" },
+                { border: "var(--au) solid transparent", pointerEvents: "none" },
             ], {
                 duration: 1,
                 fill: 'forwards'
@@ -55,8 +56,8 @@ export default {
             let realElement = document.querySelector(`#tile-${index}`);
             realElement.querySelector('.sacrifice')?.remove();
             let a = realElement.animate([
-                { filter: "grayscale(0) blur(40px) sepia(1) saturate(10) hue-rotate(180deg)", opacity: 0, transform: "scale(1.65) rotate(5deg)" },
-                { filter: "grayscale(0) blur(0px) sepia(0) saturate(1) hue-rotate(0deg)", opacity: 1, transform: "scale(1) rotate(0deg)" }
+                { filter: "grayscale(0) blur(40px) sepia(1) saturate(10) hue-rotate(180deg)", opacity: 0, transform: "scale(1.65) rotate(5deg)", pointerEvents: "none" },
+                { filter: "grayscale(0) blur(0px) sepia(0) saturate(1) hue-rotate(0deg)", opacity: 1, transform: "scale(1) rotate(0deg)", pointerEvents: "none" }
             ], {
                 duration: 500
             })
@@ -93,9 +94,10 @@ export default {
 
         fadeOut: [{ opacity: 1 }, { opacity: 0 }],
 
+        // the burst makes the tile a lot bigger, without pointerEvents it would block clicks on the cards around it
         hideBorder: [
-            { border: '0px solid transparent' },
-            { border: '0px solid transparent' },
+            { border: '0px solid transparent', pointerEvents: 'none' },
+            { border: '0px solid transparent', pointerEvents: 'none' },
         ],
 
         colorShift: [

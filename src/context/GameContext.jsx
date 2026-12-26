@@ -10,7 +10,7 @@ import {
     KARMA_MAX, KARMA_START, KARMA_COST, ATTACK_KARMA, KILL_KARMA, DOMINION_TURNS,
     clamp, createCard, getOtherSide, getMovement, getTargets, getControl, getTerritory, getTints, getTroopCount, getMarks,
     resolveAttack, regenerate, exhaust, tireFromMoving, rollSummon, canFitSummon, rollHollow, getImbueOptions, getEnchantOptions,
-    getLuck, getDrawOdds, rollCards, keepCards, getBrokenPacts,
+    getLuck, getDrawOdds, rollCards, keepCards, getDoomed, getTithe,
     canHoldPower, getForecast, getGoal, getRound, getShare, getStreak, isDominating, getWinner,
 } from './rules';
 
@@ -105,6 +105,10 @@ export function GameProvider({ children }) {
     const boardAvailable = isMineSelected && canAfford(moveAction) ? toLookup(getCardMovement(selected)) : {};
     const boardTargets = isMineSelected && canAfford("attack") ? toLookup(getCardTargets(selected)) : {};
 
+    // what an attack on every target would do, it really runs the attack so it's always right
+    const previews = {};
+    for (let tile in boardTargets) previews[tile] = resolveAttack(board, selected.index, tile);
+
     const tints = useMemo(() => getTints(board), [board]);
     const territory = useMemo(() => getTerritory(tints), [tints]);
     const marks = useMemo(() => getMarks(board, turn.side), [board, turn.side]);
@@ -149,8 +153,8 @@ export function GameProvider({ children }) {
     /** what the current side's karma changes by when their turn ends */
     const forecast = useMemo(() => {
         const { side, peace, points } = turn;
-        return getForecast({ side, territory, karma: resources[side].karma, luck: karmaLuck, isPeaceful: peace, points });
-    }, [turn, territory, resources, karmaLuck]);
+        return getForecast({ side, territory, karma: resources[side].karma, luck: karmaLuck, isPeaceful: peace, points, tithe: getTithe(board, side) });
+    }, [turn, board, territory, resources, karmaLuck]);
 
     // ----- undo -----
 
@@ -408,15 +412,15 @@ export function GameProvider({ children }) {
         spendPoints(action);
         setSelected(NOTHING_SELECTED);
 
-        if (options.length === 1) return applyUpgrade(action, options[0]); // nothing to pick from
+        // even if there's only one, otherwise you wouldn't see what you got
         if (side === PLAYER) return openOffer({ type: action, card, options });
         const best = chooseCard(options.map((option) => option.card));
         applyUpgrade(action, options.find((option) => option.card === best));
     };
 
-    const applyUpgrade = (action, { card, blessing }) => {
+    const applyUpgrade = (action, { card, blessing, pact }) => {
         setBoard(prev => ({ ...prev, [card.index]: card }));
-        remember({ side: card.side, type: action, key: card.key, to: card.index, blessing });
+        remember({ side: card.side, type: action, key: card.key, to: card.index, blessing, pact });
     };
 
     const imbue = (card) => upgrade("imbue", "blood", card, getImbueOptions);
@@ -426,10 +430,11 @@ export function GameProvider({ children }) {
 
     useEffect(() => {
         const karmas = { blue: resources.blue.karma, red: resources.red.karma };
-        for (const { id, index, key, side } of getBrokenPacts(board, karmas)) {
+        for (const { id, index, key, side } of getDoomed(board, karmas)) {
             if (lockedTiles.current.has(index)) continue; // already on its way out
             Animations.death.begin(index);
             removeFromBoard({ id, index });
+            setSelected(prev => prev.id === id ? NOTHING_SELECTED : prev); // otherwise you could still move him
             remember({ side, type: "contingency", key, to: index, gone: [id] });
         }
     }, [board, resources]);
@@ -491,6 +496,7 @@ export function GameProvider({ children }) {
         board,
         boardAvailable,
         boardTargets,
+        previews,
         territory,
         tints,
         marks,

@@ -1,7 +1,7 @@
 import React from 'react'
 import Tile from './Tile'
 import { useGame } from '../context/GameContext'
-import { TRAITS } from '../effects'
+import { AFFLICTIONS, TRAITS } from '../effects'
 import { CARDS } from '../cards'
 
 const STAT_NAMES = { blood: "Blood", defense: "Defense", attack: "Attack" };
@@ -54,7 +54,7 @@ function UpgradeOffer({ offer, pick }) {
             {
                 options.map((option, i) => (
                     <div key={i} className={`offer-option ${kept ? (kept.includes(option) ? 'picked' : 'destroyed') : ''}`} onClick={() => pick(option)}>
-                        {type === "imbue" ? <Gains gains={option.gains} /> : <Blessing name={option.blessing} />}
+                        {type === "imbue" ? <Gains gains={option.gains} /> : <Effect option={option} />}
                     </div>
                 ))
             }
@@ -74,13 +74,20 @@ function Gains({ gains }) {
     )
 }
 
-function Blessing({ name }) {
-    const { symbol, name: title, description } = TRAITS[name];
+// for when the enchant is too weak and there's only a pact to pick
+const NO_EFFECT = { symbol: "–", name: "No blessing", description: "Only the soul" };
+
+/** a blessing or a pact, and the soul that comes with it */
+function Effect({ option: { blessing, pact, soulGain } }) {
+    const { symbol, name: title, description } = TRAITS[blessing] ?? AFFLICTIONS[pact] ?? NO_EFFECT;
     return (
         <>
-            <div className="offer-symbol">{symbol}</div>
-            <div>
-                <div className="offer-name">{title}</div>
+            <div className={`offer-symbol ${pact ? 'pact' : ''}`}>{symbol}</div>
+            <div className="offer-effect">
+                <div className="offer-name">
+                    {title}
+                    <span className="offer-soul">+{soulGain.bonus} Soul{soulGain.restored > 0 && `, ${soulGain.restored} restored`}</span>
+                </div>
                 <div className="offer-description">{description}</div>
             </div>
         </>

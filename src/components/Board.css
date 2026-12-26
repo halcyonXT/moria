@@ -86,7 +86,7 @@
 
 /* the darker a territory is, the more glow it needs to still light up when a card can move there */
 .tile.control-blue, .tile.control-red {
-    --glow: 3.8;
+    --glow: 2.9;
 }
 
 .tile.range-blue, .tile.range-red, .tile.range-purple, .tile.control-purple {
@@ -110,11 +110,11 @@
 
 /* controlled by a troop */
 .tile.control-blue {
-    --tint: grayscale(1) brightness(1.1) sepia(1) saturate(5) hue-rotate(185deg);
+    --tint: grayscale(1) brightness(1.45) sepia(1) saturate(5) hue-rotate(185deg);
 }
 
 .tile.control-red {
-    --tint: grayscale(1) brightness(1.1) sepia(1) saturate(5) hue-rotate(-38deg);
+    --tint: grayscale(1) brightness(1.45) sepia(1) saturate(5) hue-rotate(-38deg);
 }
 
 .tile.control-purple {
@@ -131,35 +131,8 @@
     color: rgb(190, 0, 0);
 }
 
-.tile.enemy {
-    border-image-source: url('../assets/ui/tile/enemy-border.png') !important;
-}
-
-/* red corners around a card you can attack */
-.tile.target::after {
-    --corner: calc(16 * var(--au)) calc(2.5 * var(--au));
-    --corner-side: calc(2.5 * var(--au)) calc(16 * var(--au));
-    --red: linear-gradient(rgb(255, 40, 40), rgb(255, 40, 40)) no-repeat;
-    content: "";
-    position: absolute;
-    inset: calc(-11 * var(--au));
-    z-index: 12;
-    pointer-events: none;
-    background:
-        var(--red) top left / var(--corner), var(--red) top left / var(--corner-side),
-        var(--red) top right / var(--corner), var(--red) top right / var(--corner-side),
-        var(--red) bottom left / var(--corner), var(--red) bottom left / var(--corner-side),
-        var(--red) bottom right / var(--corner), var(--red) bottom right / var(--corner-side);
-    animation: target-pulse 1200ms ease-in-out infinite alternate;
-}
-
-@keyframes target-pulse {
-    from {
-        opacity: 0.55;
-    }
-    to {
-        opacity: 1;
-    }
+.tile.target {
+    background-color: rgb(62, 6, 6);
 }
 
 .tile.selected {
@@ -594,7 +567,7 @@
 .card-mark {
     --mark: 255, 120, 60; /* your card is in danger */
     position: absolute;
-    top: -5%;
+    top: calc(6 * var(--au)); /* right under the name */
     right: -5%;
     z-index: 11;
     width: calc(17 * var(--au));
@@ -619,6 +592,22 @@
 .card-mark.deadly {
     background: rgb(var(--mark));
     color: black;
+}
+
+/* the damage your selected card would do */
+.tile .card-mark.preview {
+    --mark: 255, 255, 255;
+    width: auto;
+    min-width: calc(19 * var(--au));
+    height: calc(19 * var(--au));
+    padding: 0 calc(3 * var(--au));
+    gap: calc(1 * var(--au));
+    font-size: calc(16 * var(--au));
+}
+
+.card-mark.preview.kill {
+    background: rgb(var(--mark));
+    color: rgb(190, 0, 0);
 }
 
 
@@ -866,8 +855,12 @@
 /* ---------- enchanted cards ---------- */
 
 /* one blessing is holographic, two or more is polychrome */
+/* both are off while the card is a target, so the red always shows */
 .tile.holographic, .tile.polychrome {
     isolation: isolate; /* the overlays only blend with their own card */
+}
+
+.tile.holographic:not(.target), .tile.polychrome:not(.target) {
     background-color: black;
     box-shadow: 0 0 0 calc(4 * var(--au)) black; /* solid backing, otherwise the overlay shows through the gaps */
 }
@@ -877,8 +870,8 @@
     z-index: 11;
 }
 
-.tile:is(.holographic, .polychrome) .card-wrapper::before,
-.tile:is(.holographic, .polychrome) .card-wrapper::after {
+.tile:is(.holographic, .polychrome):not(.target) .card-wrapper::before,
+.tile:is(.holographic, .polychrome):not(.target) .card-wrapper::after {
     content: "";
     position: absolute;
     z-index: 10;
@@ -894,13 +887,14 @@
 /* multiply colors the white parts, red art stays mostly red */
 .tile:is(.holographic, .polychrome) .card-wrapper::after {
     inset: calc(-10 * var(--au));
+    opacity: 0.75; /* how strong the colors are */
     mix-blend-mode: multiply;
     background-size: 300% 100%;
     animation: enchanted-shift 7s linear infinite;
 }
 
 .tile.holographic .card-wrapper::before {
-    opacity: 0.5;
+    opacity: 0.36;
     background:
         repeating-linear-gradient(to bottom, transparent 0 calc(3 * var(--au)), black calc(3 * var(--au)) calc(5 * var(--au))),
         linear-gradient(115deg, rgb(0, 59, 138), rgb(106, 10, 143), rgb(176, 18, 106), rgb(10, 111, 143), rgb(0, 59, 138));
@@ -913,7 +907,7 @@
 }
 
 .tile.polychrome .card-wrapper::before {
-    opacity: 0.28;
+    opacity: 0.2;
     background:
         radial-gradient(circle at 30% 20%, rgb(255, 45, 111), transparent 55%),
         radial-gradient(circle at 80% 45%, rgb(45, 140, 255), transparent 55%),
@@ -946,5 +940,64 @@
 @keyframes polychrome-hue {
     to {
         filter: hue-rotate(360deg);
+    }
+}
+
+/* ---------- pacts ---------- */
+
+/* rot climbs up the card and something stands behind it. None of it touches the enchanted overlays, so they mix */
+.tile.pact {
+    --rot: 120, 210, 40;
+    isolation: isolate;
+}
+
+.tile.pact:not(.target) {
+    background-color: black;
+    box-shadow: 0 0 0 calc(4 * var(--au)) black; /* same backing as the enchanted cards */
+}
+
+.tile.pact :is(.card-mid, .card-stats, .card-bars) {
+    z-index: 11;
+}
+
+/* colors the white parts from the bottom up, black stays black */
+.tile.pact:not(.target)::after {
+    content: "";
+    position: absolute;
+    inset: calc(-10 * var(--au));
+    z-index: 10;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+    background: linear-gradient(to top, rgb(var(--rot)) 25%, white 75%);
+    animation: pact-breathe 3s ease-in-out infinite alternate;
+}
+
+@keyframes pact-breathe {
+    from {
+        opacity: 0.7;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.card-ghost {
+    position: absolute;
+    height: calc(100% - 2 * var(--au));
+    aspect-ratio: 1 / 1;
+    object-fit: contain;
+    mix-blend-mode: screen;
+    filter: grayscale(1) sepia(1) saturate(6) hue-rotate(45deg) brightness(0.9);
+    animation: pact-haunt 5s ease-in-out infinite;
+}
+
+@keyframes pact-haunt {
+    0%, 100% {
+        transform: translate(-24%, -4%);
+        opacity: 0.85;
+    }
+    50% {
+        transform: translate(17%, -8%) scale(1.08);
+        opacity: 0.5;
     }
 }

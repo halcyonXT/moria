@@ -31,17 +31,40 @@ const TRAITS = {
         description: "Can still attack after moving",
         symbol: "»"
     },
+    "devotion": {
+        name: "Devotion",
+        description: "Regains 1 soul per turn, normally soul never comes back",
+        symbol: "☩"
+    },
+    "veil": {
+        name: "Veil",
+        description: "Takes 2 less damage from anyone who isn't right next to it, but always at least 1",
+        symbol: "◐"
+    },
+    "judgement": {
+        name: "Judgement",
+        description: "Deals 2 more damage to wounded cards",
+        symbol: "†"
+    },
+    "clarity": {
+        name: "Clarity",
+        description: "Its attacks don't get weaker with distance",
+        symbol: "◎"
+    },
+    "communion": {
+        name: "Communion",
+        description: "Your cards right next to it regain 1 more shield per turn",
+        symbol: "✢"
+    },
     "hollow": {
         name: "Hollow",
         description: "Moves and attacks right through other cards",
-        symbol: "◌",
-        isInnate: true
+        symbol: "◌"
     },
     "sanctity": {
         name: "Sanctity",
         description: "All of its side's rolls are a bit luckier",
-        symbol: "✧",
-        isInnate: true
+        symbol: "✧"
     },
     // ...
 };
@@ -75,6 +98,31 @@ const AFFLICTIONS = {
         name: "Contingency",
         description: "Dies the moment its side's karma is 50 or less",
         symbol: "⌛︎"
+    },
+    // pacts, a card can only have one
+    "guilt": {
+        name: "Pact of Guilt",
+        description: "Has 3 more attack, but never recovers on its own",
+        symbol: "‡",
+        isPact: true
+    },
+    "ego": {
+        name: "Pact of Ego",
+        description: "Has 2 more attack and 3 more shield, but costs its side 2 karma every turn",
+        symbol: "♛",
+        isPact: true
+    },
+    "fear": {
+        name: "Pact of Fear",
+        description: "Has 1 more range, but takes 2 more damage from every hit",
+        symbol: "◉",
+        isPact: true
+    },
+    "excess": {
+        name: "Pact of Excess",
+        description: "Has 6 more shield, but can never move again",
+        symbol: "▣",
+        isPact: true
     }
     // ...
 };

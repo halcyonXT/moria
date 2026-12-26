@@ -210,9 +210,25 @@
     font-variant-emoji: text; /* no yellow lightning */
 }
 
+.offer-symbol.pact {
+    color: rgb(150, 220, 70);
+}
+
+.offer-effect {
+    flex: 1;
+}
+
 .offer-name {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
     color: white;
     font-size: calc(12 * var(--au));
+}
+
+.offer-soul {
+    color: rgb(var(--fate));
+    font-size: calc(9 * var(--au));
 }
 
 .offer-description {

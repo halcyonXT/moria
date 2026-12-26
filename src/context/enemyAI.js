@@ -20,7 +20,8 @@ const MIN_GAIN = 0.75; // anything that helps less than this isn't worth doing
 const PATIENCE = 2; // calm turns before it starts getting bold
 const FULL_BOLDNESS = 7; // calm turns until it stops caring and just comes for you
 
-const BLESSING_VALUE = { recovery: 3, recovery2: 6, preservation: 9, ward: 4, retribution: 5, zeal: 5, hollow: 0, sanctity: 5 };
+const BLESSING_VALUE = { recovery: 3, recovery2: 6, preservation: 9, ward: 4, retribution: 5, zeal: 5, devotion: 3, veil: 4, judgement: 5, clarity: 5, communion: 4, hollow: 0, sanctity: 5 };
+const PACT_PRICE = { guilt: 2.5, ego: 4, fear: 4, excess: 4 }; // what they give is already in the stats
 
 // it doesn't know who will answer, so it plans the landing with something average
 const SUMMON_GUESS = { attack: 6, defense: 6, soul: 4, blood: 4, range: 2 };
@@ -32,7 +33,8 @@ const getCards = (board, side) => Object.values(board).filter((card) => card.sid
 /** how much a card is worth, attack counts for more the further it reaches */
 const getValue = (card) => {
     const { attack, range } = card.stats;
-    return 2 + getHealth(card) + attack * (0.9 + 0.3 * range) + sum(card.traits.map((name) => BLESSING_VALUE[name]));
+    return 2 + getHealth(card) + attack * (0.9 + 0.3 * range) + sum(card.traits.map((name) => BLESSING_VALUE[name]))
+        - sum(card.afflictions.map((name) => PACT_PRICE[name] ?? 0));
 };
 
 /** picks the best card out of a few, for draws, imbues and enchants */
@@ -105,11 +107,11 @@ const getOptions = ({ board, hand, turn, resources, calmTurns = 0, streaks = { b
     const isFull = mine.length >= TROOPS_MAX;
     const { karma } = resources;
     const luck = getLuck(board, side, karma);
-    const pact = mine.find((card) => card.afflictions.includes("contingency"));
+    const elder = mine.find((card) => card.afflictions.includes("contingency"));
     /** how much it hurts to lose that much karma, a lot more if it kills the Elder */
     const getKarmaPrice = (lost) => {
-        const breaksPact = pact && karma > CONTINGENCY_KARMA && karma - lost <= CONTINGENCY_KARMA;
-        return lost * KARMA_PRICE + (breaksPact ? getValue(pact) : 0);
+        const killsElder = elder && karma > CONTINGENCY_KARMA && karma - lost <= CONTINGENCY_KARMA;
+        return lost * KARMA_PRICE + (killsElder ? getValue(elder) : 0);
     };
     const violence = peace ? PEACE * (1 - boldness) : 0; // only the first violent action of a turn costs peace
 
