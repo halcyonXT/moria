@@ -3,13 +3,14 @@ import SUNDER from '../assets/audio/sunder.mp3';
 import SACRIFICE from '../assets/audio/sacrifice.mp3';
 import Animations from './Animations';
 import { getVolume } from '../settings';
-import { getEnemyAction } from './enemyAI';
+import { chooseCard, getEnemyAction } from './enemyAI';
 import { useVanishCheck } from './useVanishCheck';
 import {
     boardSize, HAND_MAX, TROOPS_MAX, CARDS_PER_DRAW, POINTS_PER_TURN, POINT_COST, RESOURCE_MAX,
     KARMA_MAX, KARMA_START, KARMA_COST, ATTACK_KARMA, KILL_KARMA, DOMINION_TURNS,
     clamp, createCard, getOtherSide, getMovement, getTargets, getControl, getTerritory, getTints, getTroopCount, getMarks,
-    resolveAttack, regenerate, exhaust, tireFromMoving, rollSummon, canFitSummon, rollHollow, imbueCard, enchantCard,
+    resolveAttack, regenerate, exhaust, tireFromMoving, rollSummon, canFitSummon, rollHollow, getImbueOptions, getEnchantOptions,
+    getLuck, getDrawOdds, rollCards, keepCards, getBrokenPacts,
     canHoldPower, getForecast, getGoal, getRound, getShare, getStreak, isDominating, getWinner,
 } from './rules';
 
@@ -20,6 +21,8 @@ const GameContext = createContext(null);
 const PLAYER = "blue";
 const ENEMY = "red";
 const ENEMY_DELAY = 700; // ms between enemy actions
+
+const REVEAL_DELAY = 1100; // ms to see what you picked and what fate did, before it's yours
 
 const HISTORY_MAX = 60; // how many past actions it remembers
 
@@ -77,12 +80,18 @@ export function GameProvider({ children }) {
     // how everything looked before each action you can still take back, newest last
     const [past, setPast] = useState([]);
 
+    // what you're picking from right now: { type, count, cards } for draws, { type, card, options } for imbues and enchants.
+    // Once you picked, kept is the list of what stays
+    const [offer, setOffer] = useState(null);
+    const offerTimer = useRef(null);
+
     // tiles that can't be clicked while an animation plays on them
     const lockedTiles = useRef(new Set());
 
     const allowVanishing = useVanishCheck({ board, history });
 
     const isPlayerTurn = turn.side === PLAYER && !winner;
+    const canPlay = isPlayerTurn && !offer; // everything else waits while you're picking
     const canAfford = (action) => turn.points >= POINT_COST[action];
 
     // ----- what the board shows -----
@@ -178,10 +187,43 @@ export function GameProvider({ children }) {
         if (count <= 0 || !canAfford("draw")) return;
 
         forgetPast();
-        const cards = Array.from({ length: count }, () => createCard(side));
-        setHands(prev => ({ ...prev, [side]: [...cards, ...prev[side]] }));
-        remember({ side, type: "draw", count });
         spendPoints("draw");
+        const cards = rollCards(side, getLuck(board, side, resources[side].karma));
+        if (side === PLAYER) return openOffer({ type: "draw", count, cards });
+        takeCards(side, keepCards(cards, chooseCard(cards), count));
+    };
+
+    const takeCards = (side, cards) => {
+        setHands(prev => ({ ...prev, [side]: [...cards, ...prev[side]] }));
+        remember({ side, type: "draw", count: cards.length });
+    };
+
+    // ----- picking -----
+
+    const openOffer = (next) => {
+        setSelected(NOTHING_SELECTED);
+        setOffer(next);
+    };
+
+    /** shows what was picked for a moment, then does it */
+    const closeOffer = (kept, onEnd) => {
+        setOffer(prev => ({ ...prev, kept }));
+        offerTimer.current = setTimeout(() => {
+            offerTimer.current = null;
+            setOffer(null);
+            onEnd();
+        }, REVEAL_DELAY);
+    };
+
+    /** picked is one of the cards for draws, or one of the options for imbues and enchants */
+    const pick = (picked) => {
+        if (!offer || offerTimer.current) return; // the timer runs once you've picked
+        if (offer.type === "draw") {
+            const kept = keepCards(offer.cards, picked, offer.count);
+            closeOffer(kept, () => takeCards(PLAYER, kept));
+        } else {
+            closeOffer([picked], () => applyUpgrade(offer.type, picked));
+        }
     };
 
     const place = (card, to) => {
@@ -254,6 +296,9 @@ export function GameProvider({ children }) {
     const restart = () => {
         allowVanishing();
         lockedTiles.current.clear();
+        clearTimeout(offerTimer.current);
+        offerTimer.current = null;
+        setOffer(null);
         setTurn(TURN_DEFAULT);
         setHands({ blue: [], red: [] });
         setBoard({});
@@ -340,7 +385,7 @@ export function GameProvider({ children }) {
         if (!canSummon(type)) return;
         const { side } = turn;
         forgetPast();
-        const card = createCard(side, rollSummon(type, resources[side].karma));
+        const card = createCard(side, rollSummon(type, getLuck(board, side, resources[side].karma)));
         setBoard(prev => ({ ...prev, [to]: exhaust({ ...card, index: to }) }));
         remember({ side, type: "summon", key: card.key, to });
         changeResources(side, () => ({ [type]: 0 }));
@@ -352,21 +397,42 @@ export function GameProvider({ children }) {
         isOnBoard(card) && card.side === turn.side && canHoldPower(card) && canAfford(action) && resources[turn.side][type] > 0
     );
 
-    /** spends all of the resource on the card */
-    const upgrade = (action, type, card, getUpgraded) => {
+    /** spends all of the resource, then you pick what it turns into */
+    const upgrade = (action, type, card, getOptions) => {
         if (!canUpgrade(action, type, card)) return;
         const { side } = turn;
+        const { karma, [type]: amount } = resources[side];
         forgetPast();
-        const upgraded = getUpgraded(board[card.index], resources[side][type], resources[side].karma);
-        setBoard(prev => ({ ...prev, [card.index]: upgraded }));
+        const options = getOptions(board[card.index], amount, getLuck(board, side, karma));
         changeResources(side, () => ({ [type]: 0 }));
-        remember({ side, type: action, key: card.key, to: card.index });
         spendPoints(action);
         setSelected(NOTHING_SELECTED);
+
+        if (options.length === 1) return applyUpgrade(action, options[0]); // nothing to pick from
+        if (side === PLAYER) return openOffer({ type: action, card, options });
+        const best = chooseCard(options.map((option) => option.card));
+        applyUpgrade(action, options.find((option) => option.card === best));
     };
 
-    const imbue = (card) => upgrade("imbue", "blood", card, imbueCard);
-    const enchant = (card) => upgrade("enchant", "soul", card, enchantCard);
+    const applyUpgrade = (action, { card, blessing }) => {
+        setBoard(prev => ({ ...prev, [card.index]: card }));
+        remember({ side: card.side, type: action, key: card.key, to: card.index, blessing });
+    };
+
+    const imbue = (card) => upgrade("imbue", "blood", card, getImbueOptions);
+    const enchant = (card) => upgrade("enchant", "soul", card, getEnchantOptions);
+
+    // ----- contingency -----
+
+    useEffect(() => {
+        const karmas = { blue: resources.blue.karma, red: resources.red.karma };
+        for (const { id, index, key, side } of getBrokenPacts(board, karmas)) {
+            if (lockedTiles.current.has(index)) continue; // already on its way out
+            Animations.death.begin(index);
+            removeFromBoard({ id, index });
+            remember({ side, type: "contingency", key, to: index, gone: [id] });
+        }
+    }, [board, resources]);
 
     // ----- your clicks -----
 
@@ -377,7 +443,7 @@ export function GameProvider({ children }) {
     };
 
     const select = (index, card) => {
-        if (!isPlayerTurn || lockedTiles.current.has(index)) return;
+        if (!canPlay || lockedTiles.current.has(index)) return;
 
         if (boardTargets[index]) {
             attack(selected.index, index);
@@ -445,19 +511,22 @@ export function GameProvider({ children }) {
         getCardTargets,
         getCardControl,
         select,
-        canSummon: (type) => isPlayerTurn && canSummon(type),
-        canImbue: isPlayerTurn && canUpgrade("imbue", "blood", selected),
-        canUndo: isPlayerTurn && past.length > 0,
-        canEnchant: isPlayerTurn && canUpgrade("enchant", "soul", selected),
+        offer,
+        pick,
+        drawOdds: getDrawOdds(getLuck(board, PLAYER, resources[PLAYER].karma)),
+        canSummon: (type) => canPlay && canSummon(type),
+        canImbue: canPlay && canUpgrade("imbue", "blood", selected),
+        canUndo: canPlay && past.length > 0,
+        canEnchant: canPlay && canUpgrade("enchant", "soul", selected),
         // the buttons, they only work on your turn
-        draw: () => { if (isPlayerTurn) draw(); },
-        endTurn: () => { if (isPlayerTurn) endTurn(); },
-        undo: () => { if (isPlayerTurn) undo(); },
-        sunder: () => { if (isPlayerTurn) sunder(selected); },
-        sacrifice: () => { if (isPlayerTurn) sacrifice(selected); },
-        summon: (type) => { if (isPlayerTurn) startSummon(type); },
-        imbue: () => { if (isPlayerTurn) imbue(selected); },
-        enchant: () => { if (isPlayerTurn) enchant(selected); },
+        draw: () => { if (canPlay) draw(); },
+        endTurn: () => { if (canPlay) endTurn(); },
+        undo: () => { if (canPlay) undo(); },
+        sunder: () => { if (canPlay) sunder(selected); },
+        sacrifice: () => { if (canPlay) sacrifice(selected); },
+        summon: (type) => { if (canPlay) startSummon(type); },
+        imbue: () => { if (canPlay) imbue(selected); },
+        enchant: () => { if (canPlay) enchant(selected); },
     };
 
     return (

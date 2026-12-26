@@ -1,7 +1,7 @@
 import {
-    ATTACK_KARMA, boardSize, clamp, HAND_MAX, KARMA_COST, KARMA_MAX, KILL_KARMA, LEFTOVER_KARMA, POINT_COST, RESOURCE_MAX, TROOPS_MAX,
-    canFitSummon, canHoldPower, enchantCard, exhaust, getDistance, getGoal, getHealth, getMovement, getOtherSide, getRound, getRow, getTargets, getTerritory,
-    getThreats, getTints, getTurnDamage, getYield, imbueCard, isDominating, isHollow, resolveAttack, rest, tireFromMoving,
+    ATTACK_KARMA, boardSize, CONTINGENCY_KARMA, clamp, HAND_MAX, KARMA_COST, KARMA_MAX, KILL_KARMA, LEFTOVER_KARMA, POINT_COST, RESOURCE_MAX, TROOPS_MAX,
+    canFitSummon, canHoldPower, exhaust, getDistance, getEnchantOptions, getGoal, getHealth, getImbueOptions, getLuck, getMovement, getOtherSide, getRound, getRow, getTargets, getTerritory,
+    getThreats, getTints, getTurnDamage, getYield, isDominating, isHollow, resolveAttack, rest, tireFromMoving,
 } from './rules';
 
 // how the enemy thinks, change these to change its personality
@@ -20,7 +20,7 @@ const MIN_GAIN = 0.75; // anything that helps less than this isn't worth doing
 const PATIENCE = 2; // calm turns before it starts getting bold
 const FULL_BOLDNESS = 7; // calm turns until it stops caring and just comes for you
 
-const BLESSING_VALUE = { recovery: 3, recovery2: 6, preservation: 9, ward: 4, retribution: 5, zeal: 5, hollow: 0 };
+const BLESSING_VALUE = { recovery: 3, recovery2: 6, preservation: 9, ward: 4, retribution: 5, zeal: 5, hollow: 0, sanctity: 5 };
 
 // it doesn't know who will answer, so it plans the landing with something average
 const SUMMON_GUESS = { attack: 6, defense: 6, soul: 4, blood: 4, range: 2 };
@@ -34,6 +34,9 @@ const getValue = (card) => {
     const { attack, range } = card.stats;
     return 2 + getHealth(card) + attack * (0.9 + 0.3 * range) + sum(card.traits.map((name) => BLESSING_VALUE[name]));
 };
+
+/** picks the best card out of a few, for draws, imbues and enchants */
+export const chooseCard = (cards) => cards.reduce((best, card) => getValue(card) > getValue(best) ? card : best);
 
 /** what a card stands to lose from the hits it could take */
 const getDanger = (card, hits = []) => {
@@ -100,6 +103,14 @@ const getOptions = ({ board, hand, turn, resources, calmTurns = 0, streaks = { b
     const canAfford = (action) => points >= POINT_COST[action];
     const getGain = (next) => scoreBoard(next, side, mood) - now;
     const isFull = mine.length >= TROOPS_MAX;
+    const { karma } = resources;
+    const luck = getLuck(board, side, karma);
+    const pact = mine.find((card) => card.afflictions.includes("contingency"));
+    /** how much it hurts to lose that much karma, a lot more if it kills the Elder */
+    const getKarmaPrice = (lost) => {
+        const breaksPact = pact && karma > CONTINGENCY_KARMA && karma - lost <= CONTINGENCY_KARMA;
+        return lost * KARMA_PRICE + (breaksPact ? getValue(pact) : 0);
+    };
     const violence = peace ? PEACE * (1 - boldness) : 0; // only the first violent action of a turn costs peace
 
     let options = [];
@@ -108,8 +119,8 @@ const getOptions = ({ board, hand, turn, resources, calmTurns = 0, streaks = { b
         for (let card of mine) {
             for (let to of getTargets(card, board)) {
                 const { board: next, isKill } = resolveAttack(board, card.index, to);
-                const karma = ATTACK_KARMA + (isKill ? KILL_KARMA : 0);
-                options.push({ type: "attack", card, to, gain: getGain(next) - violence - karma * KARMA_PRICE });
+                const lost = ATTACK_KARMA + (isKill ? KILL_KARMA : 0);
+                options.push({ type: "attack", card, to, gain: getGain(next) - violence - getKarmaPrice(lost) });
             }
         }
     }
@@ -157,10 +168,11 @@ const getOptions = ({ board, hand, turn, resources, calmTurns = 0, streaks = { b
         }
 
         if (canAfford(upgradeAction) && amount > 0) {
-            const upgrade = resource === "blood" ? imbueCard : enchantCard;
-            const averageRate = getYield(resources.karma, 0.5);
+            const getUpgrades = resource === "blood" ? getImbueOptions : getEnchantOptions;
+            const averageRate = getYield(luck, 0.5);
             for (let card of mine.filter(canHoldPower)) {
-                const next = withCard(board, upgrade(card, amount, resources.karma, averageRate));
+                const upgrades = getUpgrades(card, amount, luck, averageRate).map((option) => option.card);
+                const next = withCard(board, chooseCard(upgrades));
                 options.push({ type: upgradeAction, card, gain: getGain(next) - getSavedValue(amount, resources.karma) });
             }
         }
@@ -169,11 +181,11 @@ const getOptions = ({ board, hand, turn, resources, calmTurns = 0, streaks = { b
         if (canAfford("consume") && resources.karma - KARMA_COST[resource] >= KARMA_RESERVE) {
             const replacement = isFull ? Math.max(0, ...hand.map(getValue)) * 0.8 : 0;
             for (let card of mine) {
-                if (!card.stats[resource] && !replacement) continue;
+                if (!card.stats[resource]) continue; // nothing to get out of it
                 const total = Math.min(amount + card.stats[resource], RESOURCE_MAX);
                 const gain = getGain(withoutCard(board, card)) + replacement
                     + (getSavedValue(total, resources.karma) - getSavedValue(amount, resources.karma)) * SACRIFICE
-                    - KARMA_COST[resource] * KARMA_PRICE - violence;
+                    - getKarmaPrice(KARMA_COST[resource]) - violence;
                 options.push({ type: consumeAction, card, gain });
             }
         }

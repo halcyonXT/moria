@@ -1,6 +1,7 @@
 import React from 'react'
 import { useGame } from '../context/GameContext'
 import { CARDS } from '../cards'
+import { TRAITS } from '../effects'
 
 const ENEMY = "red";
 
@@ -22,7 +23,8 @@ const DESCRIPTIONS = {
     sacrifice: ({ key }) => `Sacrificed ${getName(key)}`,
     sunder: ({ key }) => `Sundered ${getName(key)}`,
     imbue: ({ key }) => `Imbued ${getName(key)}`,
-    enchant: ({ key }) => `Enchanted ${getName(key)}`,
+    enchant: ({ key, blessing }) => `Enchanted ${getName(key)}${blessing ? ` with ${TRAITS[blessing].name}` : ""}`,
+    contingency: ({ key }) => `${getName(key)} died, karma too low`,
 }
 
 /** what happened in this turn and the one before it, the numbers match the ones on the board */

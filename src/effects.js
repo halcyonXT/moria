@@ -34,7 +34,14 @@ const TRAITS = {
     "hollow": {
         name: "Hollow",
         description: "Moves and attacks right through other cards",
-        symbol: "◌"
+        symbol: "◌",
+        isInnate: true
+    },
+    "sanctity": {
+        name: "Sanctity",
+        description: "All of its side's rolls are a bit luckier",
+        symbol: "✧",
+        isInnate: true
     },
     // ...
 };
@@ -63,6 +70,11 @@ const AFFLICTIONS = {
         name: "Hollow",
         description: "There's nothing inside to work with, it can't be imbued or enchanted",
         symbol: "◌"
+    },
+    "contingency": {
+        name: "Contingency",
+        description: "Dies the moment its side's karma is 50 or less",
+        symbol: "⌛︎"
     }
     // ...
 };

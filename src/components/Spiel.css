@@ -116,6 +116,130 @@
     font-size: calc(12 * var(--au));
 }
 
+/* ---------- picking from a draw, imbue or enchant ---------- */
+
+.offer {
+    --pick: 255, 190, 60;
+    --fate: 200, 90, 255;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 0 calc(5 * var(--au));
+    display: flex;
+    gap: calc(5 * var(--au));
+}
+
+.offer-title {
+    color: #CCC;
+    font-size: calc(13 * var(--au));
+    line-height: 1.2;
+    text-align: center;
+}
+
+.offer-draw {
+    align-items: center;
+    justify-content: center;
+}
+
+.offer-draw .offer-title {
+    flex: 1;
+}
+
+.offer-cards {
+    display: grid;
+    grid-template-columns: repeat(2, max-content);
+    gap: calc(7 * var(--au)) calc(9 * var(--au));
+}
+
+.offer-card, .offer-option {
+    cursor: pointer;
+    transition: opacity 500ms, filter 500ms, transform 500ms;
+}
+
+/* yours, and the one you didn't choose */
+.offer-card.picked, .offer-card.fated {
+    filter: drop-shadow(0 0 calc(3 * var(--au)) rgb(var(--mark))) drop-shadow(0 0 calc(3 * var(--au)) rgb(var(--mark)));
+}
+
+.offer-card.picked {
+    --mark: var(--pick);
+}
+
+.offer-card.fated {
+    --mark: var(--fate);
+}
+
+.offer-card.destroyed {
+    opacity: 0;
+    filter: grayscale(1) brightness(0.3) blur(calc(3 * var(--au)));
+    transform: translateY(12%) scale(0.8) rotate(5deg);
+}
+
+.offer-upgrade {
+    flex-direction: column;
+}
+
+.offer-option {
+    flex: 1;
+    min-height: 0;
+    box-sizing: border-box;
+    padding: 0 calc(8 * var(--au));
+    display: flex;
+    align-items: center;
+    gap: calc(8 * var(--au));
+    background: black;
+    border: calc(1 * var(--au)) solid rgb(66, 66, 66);
+    line-height: 1.1;
+}
+
+.offer-option:hover, .offer-option.picked {
+    border-color: rgb(var(--pick));
+}
+
+.offer-option.destroyed {
+    opacity: 0.15;
+    filter: grayscale(1);
+}
+
+.offer-symbol {
+    width: calc(18 * var(--au));
+    flex-shrink: 0;
+    text-align: center;
+    color: rgb(var(--fate));
+    font-size: calc(17 * var(--au));
+    font-variant-emoji: text; /* no yellow lightning */
+}
+
+.offer-name {
+    color: white;
+    font-size: calc(12 * var(--au));
+}
+
+.offer-description {
+    margin-top: calc(2 * var(--au));
+    color: #999;
+    font-size: calc(9 * var(--au));
+}
+
+.offer-gains {
+    flex: 1;
+    display: flex;
+    justify-content: space-evenly;
+    font-size: calc(13 * var(--au));
+}
+
+.offer-gain.blood {
+    color: rgb(255, 60, 60);
+}
+
+.offer-gain.defense {
+    color: rgb(80, 159, 255);
+}
+
+.offer-gain.attack {
+    color: rgb(255, 154, 30);
+}
+
 /* ---------- turn points ---------- */
 
 .points {

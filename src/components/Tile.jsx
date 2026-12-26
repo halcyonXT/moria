@@ -40,7 +40,7 @@ function Tile(props) {
     const [bg, setBg] = React.useState(inners[~~(Math.random() * (Object.keys(inners)).length)]);
     const [bg1, setBg1] = React.useState(overs[~~(Math.random() * 4)]);
     const body = props.card ?? ctx.board[props.index] ?? null;
-    const enchants = body?.traits.filter((name) => name !== "hollow").length; // Hollows are born with theirs
+    const enchants = body?.traits.filter((name) => !TRAITS[name].isInnate).length; // the ones it was born with don't count
 
     React.useEffect(() => {
         if (props.isInSpiel) {

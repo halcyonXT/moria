@@ -1,4 +1,4 @@
-import { CARDS, getRandomCard } from '../cards';
+import { CARDS } from '../cards';
 
 // ---------- constants ----------
 
@@ -7,7 +7,9 @@ export const tileCount = boardSize * boardSize; // tiles are indexed 1 to 81
 
 export const HAND_MAX = 6;
 export const TROOPS_MAX = 8; // per side, on the board
+export const CARDS_SHOWN = 4; // a draw shows this many, you keep one, fate keeps another and the rest are destroyed
 export const CARDS_PER_DRAW = 2;
+export const CHOICES = 3; // how many versions of an imbue or enchant you pick from
 export const POINTS_PER_TURN = 4;
 export const POINT_COST = { draw: 1, place: 1, move: 0.5, attack: 1, consume: 1, summon: 1, imbue: 1, enchant: 1 };
 
@@ -23,12 +25,20 @@ const TERRITORY_KARMA = 3; // the most you can gain or lose from territory
 const TERRITORY_LEAD = 100; // how many points ahead you need to be to get all of it
 
 // hold this much of all the territory points for this many of your turns in a row and you win
-export const DOMINION_SHARE = { start: 0.75, end: 0.6, rounds: 20 }; // easier every round, so a rush doesn't win but a long match still ends
+export const DOMINION_SHARE = { start: 0.9, end: 0.6, rounds: 20 }; // easier every round, so a rush doesn't win but a long match still ends
 export const DOMINION_TURNS = 4;
 const DOMINION_POINTS = 60; // so one card on an empty board doesn't count
 const GRACE_TURNS = 4; // each side gets this many turns to set up before anyone can win
 
 export const RANGE_FALLOFF = 0.2; // damage lost for every tile after the first
+
+// chance for every card in a draw at no karma and at full karma, whatever is left is common
+const DRAW_ODDS = {
+    uncommon: { cursed: 0.08, calm: 0.28 },
+    rare: { cursed: 0, calm: 0.02 },
+};
+const SANCTITY_LUCK = 15; // rolls act like you have this much more karma
+export const CONTINGENCY_KARMA = 50; // at this much or less it dies
 
 // strongest first, high karma leans towards the start of the list
 const SUMMONS = {
@@ -41,13 +51,13 @@ const SUMMON_SPREAD = 0.38; // higher is more random, close to 0 always gives wh
 const HOLLOW_VISITS = [
     { karma: 20, keys: ["despot"] },
     { karma: 40, keys: ["penance"] },
-    { karma: 60, keys: ["apparition"] },
+    { karma: 60, keys: ["apparition", "skeleton"] },
     { karma: 80, keys: ["owl", "excess"] },
     { karma: 100, keys: ["peace"] },
 ];
 const HOLLOW_CHANCE = { calm: 0.03, cursed: 0.14 }; // at full karma and at none
 
-// every blessing in a group is equally likely, power is how good the enchant has to be for the group
+// what an enchant can offer, power is how good it has to be for the group
 const BLESSINGS = [
     { power: 0.5, keys: ["preservation", "zeal"] },
     { power: 0.25, keys: ["recovery2", "retribution"] },
@@ -59,7 +69,11 @@ const RETRIBUTION_DAMAGE = 2;
 const IMBUE_STATS = ["blood", "blood", "defense", "defense", "attack"];
 const MAX_STATS = { blood: "maxBlood", soul: "maxSoul", defense: "maxDefense" };
 
-const HOLLOWS = ["owl", "penance", "excess", "despot", "apparition", "peace"];
+// what a card is born with
+const INNATE_TRAITS = { peace: ["sanctity"] };
+const INNATE_AFFLICTIONS = { peace: ["contingency"] };
+
+const HOLLOWS = ["owl", "skeleton", "penance", "excess", "despot", "apparition", "peace"];
 const DAMAGE_ORDER = ["defense", "blood", "soul"];
 const TURN_AFFLICTIONS = ["wounded", "exhausted", "winded"]; // these clear when the card's side ends its turn
 
@@ -107,15 +121,15 @@ export const getDistance = (a, b) => (
     Math.max(Math.abs(getRow(a) - getRow(b)), Math.abs(getCol(a) - getCol(b)))
 );
 
-export const createCard = (side, key = getRandomCard()) => {
+export const createCard = (side, key) => {
     const base = CARDS[key];
     return {
         id: Math.random().toString(36).slice(2),
         key,
         side,
         index: null, // null while in hand
-        traits: isHollow({ key }) ? ["hollow"] : [], // blessings
-        afflictions: isHollow({ key }) ? ["hollow"] : [], // curses
+        traits: [...(isHollow({ key }) ? ["hollow"] : []), ...(INNATE_TRAITS[key] ?? [])], // blessings
+        afflictions: [...(isHollow({ key }) ? ["hollow"] : []), ...(INNATE_AFFLICTIONS[key] ?? [])], // curses
         stats: {
             ...base,
             maxBlood: base.blood,
@@ -123,6 +137,51 @@ export const createCard = (side, key = getRandomCard()) => {
             maxDefense: base.defense,
         },
     };
+};
+
+// ---------- luck and draws ----------
+
+/** what every roll uses instead of plain karma, it can go over 100 */
+export const getLuck = (board, side, karma) => {
+    const isSanctified = Object.values(board).some((card) => card.side === side && card.traits.includes("sanctity"));
+    return karma + (isSanctified ? SANCTITY_LUCK : 0);
+};
+
+const getTier = ({ rarity }) => {
+    if (rarity <= 10) return "rare";
+    return rarity <= 50 ? "uncommon" : "common";
+};
+
+/** the chance of every tier for one card, they add up to 1 */
+export const getDrawOdds = (luck) => {
+    const getChance = ({ cursed, calm }) => cursed + (calm - cursed) * (luck / KARMA_MAX);
+    const uncommon = getChance(DRAW_ODDS.uncommon);
+    const rare = getChance(DRAW_ODDS.rare);
+    return { common: 1 - uncommon - rare, uncommon, rare };
+};
+
+const rollTier = (luck) => {
+    const odds = getDrawOdds(luck);
+    let roll = Math.random();
+    return Object.keys(odds).find((tier) => (roll -= odds[tier]) <= 0) ?? "common";
+};
+
+/** the cards a draw shows, never the same one twice */
+export const rollCards = (side, luck) => {
+    let keys = [];
+    while (keys.length < CARDS_SHOWN) {
+        const tier = rollTier(luck);
+        // rarity 0 can't be drawn
+        const key = pickRandom(Object.keys(CARDS).filter((name) => CARDS[name].rarity > 0 && getTier(CARDS[name]) === tier));
+        if (key && !keys.includes(key)) keys.push(key);
+    }
+    return keys.map((key) => createCard(side, key));
+};
+
+/** the one that was picked, and fate picks the rest */
+export const keepCards = (cards, picked, count) => {
+    const others = cards.filter((card) => card !== picked).sort(() => Math.random() - 0.5);
+    return [picked, ...others.slice(0, count - 1)];
 };
 
 // ---------- movement and attack range ----------
@@ -470,6 +529,11 @@ export const rollHollow = (board, side, karma) => {
     return exhaust({ ...createCard(side, key), index: to });
 };
 
+/** cards whose contingency came true, karmas is { blue, red } */
+export const getBrokenPacts = (board, karmas) => Object.values(board).filter((card) => (
+    card.afflictions.includes("contingency") && karmas[card.side] <= CONTINGENCY_KARMA
+));
+
 // ---------- imbue and enchant ----------
 
 /** how much of the spent blood or soul is put to use: 10-20% at 0 karma, 50-100% at 100 karma */
@@ -486,33 +550,45 @@ const raiseStat = (stats, stat, amount) => {
     return outp;
 };
 
-/** turns blood into permanent stats, always at least 1. Every imbue on the same card gives half of the last one */
-export const imbueCard = (card, blood, karma, rate = getYield(karma)) => {
+/** different ways to turn blood into permanent stats, always at least 1. Every imbue on the same card gives half of the last one */
+export const getImbueOptions = (card, blood, luck, rate = getYield(luck)) => {
     const imbues = card.imbues ?? 0;
     const points = Math.max(1, Math.round((blood * rate) / 2 ** imbues));
 
-    let stats = card.stats;
-    for (let i = 0; i < points; i++) stats = raiseStat(stats, pickRandom(IMBUE_STATS), 1);
-    return { ...afflict(card, "overblooded"), stats, imbues: imbues + 1 };
+    let options = [];
+    // the extra tries are because two of them can come out the same
+    for (let i = 0; i < 20 && options.length < CHOICES; i++) {
+        let gains = { blood: 0, defense: 0, attack: 0 };
+        for (let j = 0; j < points; j++) gains[pickRandom(IMBUE_STATS)]++;
+        if (options.some((option) => Object.keys(gains).every((stat) => option.gains[stat] === gains[stat]))) continue;
+
+        let stats = card.stats;
+        for (let stat in gains) stats = raiseStat(stats, stat, gains[stat]);
+        options.push({ gains, card: { ...afflict(card, "overblooded"), stats, imbues: imbues + 1 } });
+    }
+    return options;
 };
 
-/** gives a blessing the card doesn't have yet, refills lost soul, and adds a bit of permanent soul */
-export const enchantCard = (card, soul, karma, rate = getYield(karma)) => {
+/** different blessings the card doesn't have yet. All of them refill lost soul and add a bit of permanent soul */
+export const getEnchantOptions = (card, soul, luck, rate = getYield(luck)) => {
     const power = (soul / RESOURCE_MAX) * rate;
-    let traits = card.traits;
-
-    for (let group of BLESSINGS) {
-        const keys = group.keys.filter((key) => !traits.includes(key) && !(key === "recovery" && traits.includes("recovery2")));
-        if (power < group.power || keys.length === 0) continue; // tries the next best group
-        const key = pickRandom(keys);
-        if (key === "recovery2") traits = traits.filter((name) => name !== "recovery");
-        traits = [...traits, key];
-        break;
-    }
-
     const bonus = Math.max(1, Math.round((soul * rate) / 2));
     let stats = raiseStat(card.stats, "soul", bonus);
     stats = { ...stats, soul: Math.min(stats.soul + soul, stats.maxSoul) };
 
-    return { ...card, traits, stats };
+    const { traits } = card;
+    const blessings = BLESSINGS
+        .filter((group) => power >= group.power)
+        .flatMap((group) => group.keys)
+        .filter((key) => !traits.includes(key) && !(key === "recovery" && traits.includes("recovery2")))
+        .sort(() => Math.random() - 0.5)
+        .slice(0, CHOICES);
+
+    // too weak for a blessing, it still gets the soul
+    if (blessings.length === 0) return [{ blessing: null, card: { ...card, stats } }];
+
+    return blessings.map((blessing) => {
+        const kept = blessing === "recovery2" ? traits.filter((name) => name !== "recovery") : traits;
+        return { blessing, card: { ...card, traits: [...kept, blessing], stats } };
+    });
 };

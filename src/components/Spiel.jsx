@@ -4,7 +4,9 @@ import Tile from './Tile.jsx';
 import { useGame } from '../context/GameContext.jsx'
 import { createTooltip, destroyTooltip } from '../tooltip'
 import Points from './Points'
+import { CARDS_SHOWN } from '../context/rules'
 import Forecast from './Forecast'
+import Offer from './Offer'
 import bloodbar0 from "../assets/ui/bars/blood/0.png"
 import bloodbar1 from "../assets/ui/bars/blood/1.png"
 import bloodbar2 from "../assets/ui/bars/blood/2.png"
@@ -97,6 +99,15 @@ let KARMA_NAMES = {
 
 let animated_pool = {};
 
+const percent = (chance) => `${(chance * 100).toFixed(chance < 0.1 ? 1 : 0)}%`;
+
+/** what you can expect from a draw with the karma you have right now */
+const getDrawTooltip = ({ common, uncommon, rare }) => (
+    `Shows ${CARDS_SHOWN} cards. You keep one, fate keeps another.\n\n`
+    + `Common ${percent(common)}\nUncommon ${percent(uncommon)}\nRare ${percent(rare)}\n\n`
+    + `That's for each card. Better karma, better odds.`
+);
+
 function Spiel(props) {
     const game = useGame();
 
@@ -134,16 +145,21 @@ function Spiel(props) {
                 <button className={`spiel-actions top-actions slim-actions ${game.selected.summons === "soul" ? 'summoning' : ''}`} style={{opacity: game.canSummon("soul") ? 1 : 0.5}} onClick={() => game.summon("soul")}>Summon Soul</button>
                 <button className="spiel-actions action-sunder" onClick={game.sunder}>Sunder</button>
                 <button className="spiel-actions action-sacrifice" onClick={game.sacrifice}>Sacrifice</button>
-                <button className="spiel-actions top-actions" style={{opacity: game.turn.points < 1 ? 0.5 : 1}}
+                <button className="spiel-actions top-actions" style={{opacity: game.turn.points < 1 || game.offer ? 0.5 : 1}}
                     onClick={drawCardHandler}
-                    onMouseMove={(e) => createTooltip(e.clientX, e.clientY, "hello")}
+                    onMouseMove={(e) => createTooltip(e.clientX, e.clientY, getDrawTooltip(game.drawOdds))}
                     onMouseLeave={destroyTooltip}
                 >Draw</button>
-                <button className={`spiel-actions top-actions ${game.turn.side === "blue" && game.turn.points === 0 ? 'out-of-points' : ''}`} onClick={game.endTurn}>End Turn ({game.turn.points})</button>
+                <button className={`spiel-actions top-actions ${game.turn.side === "blue" && game.turn.points === 0 ? 'out-of-points' : ''}`} onClick={game.endTurn}>End Turn</button>
             </div>
             <Points />
             <div className='spiel'>
                 
+                {
+                    game.offer && <Offer />
+                }
+                {/* only hidden while you pick, otherwise the whole hand would pop up again after every draw */}
+                <div style={{display: game.offer ? "none" : "contents"}}>
                 {
                     game.hand.map(((v, i) => <Tile 
                             animate
@@ -155,6 +171,7 @@ function Spiel(props) {
                             styleOverride={{height: "calc(var(--au) * 63)", width: "calc(var(--au) * 63)", margin: "calc(var(--au) * 3)"}}
                     />))
                 }
+                </div>
             </div>
         </>
     )

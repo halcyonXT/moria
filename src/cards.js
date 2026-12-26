@@ -141,7 +141,7 @@ const CARDS = {
         blood: 0,
         range: 1,
         image: skeleton,
-        rarity: 80,
+        rarity: 0,
     },
     "dead": {
         id: 'card_001',
