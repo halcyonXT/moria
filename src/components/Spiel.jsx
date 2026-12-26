@@ -155,7 +155,8 @@ function Spiel(props) {
                 
                 {
                     game.hand.map(((v, i) => <Tile 
-                            animate={i === 0}
+                            animate
+                            popUpDelay={i === 0 ? 0 : 110}
                             key={v.id} 
                             size={8} 
                             card={v}

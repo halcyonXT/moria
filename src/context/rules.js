@@ -351,6 +351,7 @@ export const resolveAttack = (board, from, to) => {
 
     const damage = getDamage(attacker, target);
     const { card: hurt, lost } = takeDamage(target, damage);
+    let isPunished = false; // the attacker died to retribution
     if (hurt) next[to] = hurt;
     else delete next[to];
 
@@ -358,6 +359,7 @@ export const resolveAttack = (board, from, to) => {
         const { card: punished } = takeDamage(next[from], RETRIBUTION_DAMAGE);
         if (punished) next[from] = punished;
         else delete next[from];
+        isPunished = !punished;
     }
 
     // lost blood and soul heal the attacker's side, nearest card first, ties are random
@@ -379,7 +381,7 @@ export const resolveAttack = (board, from, to) => {
         leftover[stat] = pool;
     }
 
-    return { board: next, leftover, damage, isKill: !hurt };
+    return { board: next, leftover, damage, isKill: !hurt, isPunished };
 };
 
 /** how much shield and blood a card gets back every turn */

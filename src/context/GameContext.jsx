@@ -4,6 +4,7 @@ import SACRIFICE from '../assets/audio/sacrifice.mp3';
 import Animations from './Animations';
 import { getVolume } from '../settings';
 import { getEnemyAction } from './enemyAI';
+import { useVanishCheck } from './useVanishCheck';
 import {
     boardSize, HAND_MAX, TROOPS_MAX, CARDS_PER_DRAW, POINTS_PER_TURN, POINT_COST, RESOURCE_MAX,
     KARMA_MAX, KARMA_START, KARMA_COST, ATTACK_KARMA, KILL_KARMA, DOMINION_TURNS,
@@ -37,7 +38,14 @@ const createSummoning = (type) => (
 /** [4, 5] becomes { 4: true, 5: true } */
 const toLookup = (tiles) => Object.fromEntries(tiles.map((tile) => [tile, true]));
 
-const playSfx = (src, onDone) => {
+const playSfx = (src, onEnd) => {
+    let isDone = false;
+    const onDone = () => {
+        if (isDone) return; // only once, even if the sound fails and ends
+        isDone = true;
+        onEnd();
+    };
+
     const sfx = new Audio(src);
     sfx.volume = getVolume("effects");
     sfx.addEventListener('ended', onDone, { once: true });
@@ -71,6 +79,8 @@ export function GameProvider({ children }) {
 
     // tiles that can't be clicked while an animation plays on them
     const lockedTiles = useRef(new Set());
+
+    const allowVanishing = useVanishCheck({ board, history });
 
     const isPlayerTurn = turn.side === PLAYER && !winner;
     const canAfford = (action) => turn.points >= POINT_COST[action];
@@ -136,7 +146,9 @@ export function GameProvider({ children }) {
     /** call it before an action that can be taken back */
     const saveForUndo = () => {
         if (turn.side !== PLAYER) return;
-        setPast(prev => [...prev, { turn, hands, board, resources, calmTurns, history }]);
+        // a card that's still being sundered or sacrificed is already paid for, undoing something else can't bring it back
+        const alive = Object.fromEntries(Object.entries(board).filter(([tile]) => !lockedTiles.current.has(Number(tile))));
+        setPast(prev => [...prev, { turn, hands, board: alive, resources, calmTurns, history }]);
     };
 
     /** call it when something random happens, otherwise you could undo and roll again until you like it */
@@ -145,6 +157,7 @@ export function GameProvider({ children }) {
     const undo = () => {
         const last = past.at(-1);
         if (!last || lockedTiles.current.size > 0) return; // wait for sunder and sacrifice to finish
+        allowVanishing();
         setTurn(last.turn);
         setHands(last.hands);
         setBoard(last.board);
@@ -190,10 +203,12 @@ export function GameProvider({ children }) {
 
     const attack = (from, to) => {
         const { side, key } = board[from];
-        const { board: nextBoard, leftover, damage, isKill } = resolveAttack(board, from, to);
+        const { board: nextBoard, leftover, damage, isKill, isPunished } = resolveAttack(board, from, to);
 
         saveForUndo();
         Animations.attack.begin(from, to);
+        if (isKill) Animations.death.begin(to);
+        if (isPunished) Animations.death.begin(from);
         setCalmTurns(0);
         setBoard(nextBoard);
         changeResources(side, ({ blood, soul, karma }) => ({
@@ -201,7 +216,8 @@ export function GameProvider({ children }) {
             soul: Math.min(soul + leftover.soul, RESOURCE_MAX),
             karma: Math.max(karma - ATTACK_KARMA - (isKill ? KILL_KARMA : 0), 0),
         }));
-        remember({ side, type: "attack", key, targetKey: board[to].key, from, to, damage, isKill });
+        remember({ side, type: "attack", key, targetKey: board[to].key, from, to, damage, isKill, gone: isKill ? [board[to].id] : [] });
+        if (isPunished) remember({ side, type: "retribution", key, targetKey: board[to].key, to: from, gone: [board[from].id] });
         spendPoints("attack", { breaksPeace: true });
     };
 
@@ -234,6 +250,8 @@ export function GameProvider({ children }) {
 
     /** a new match */
     const restart = () => {
+        allowVanishing();
+        lockedTiles.current.clear();
         setTurn(TURN_DEFAULT);
         setHands({ blue: [], red: [] });
         setBoard({});
@@ -248,8 +266,9 @@ export function GameProvider({ children }) {
 
     // ----- sunder and sacrifice -----
 
-    const removeFromBoard = (index) => {
+    const removeFromBoard = ({ id, index }) => {
         setBoard(prev => {
+            if (prev[index]?.id !== id) return prev; // someone else stands there now
             const next = { ...prev };
             delete next[index];
             return next;
@@ -269,7 +288,7 @@ export function GameProvider({ children }) {
             [type]: Math.min(current[type] + card.stats[type], RESOURCE_MAX),
             karma: current.karma - KARMA_COST[type],
         }));
-        remember({ side: turn.side, type: type === "blood" ? "sacrifice" : "sunder", key: card.key, to: card.index });
+        remember({ side: turn.side, type: type === "blood" ? "sacrifice" : "sunder", key: card.key, to: card.index, gone: [card.id] });
         spendPoints("consume", { breaksPeace: true });
         lockedTiles.current.add(card.index);
         setSelected(NOTHING_SELECTED);
@@ -284,7 +303,7 @@ export function GameProvider({ children }) {
         consume("blood", card);
         playSfx(SACRIFICE, () => {
             endAnimation();
-            removeFromBoard(index);
+            removeFromBoard(card);
             lockedTiles.current.delete(index);
         });
     };
@@ -297,7 +316,7 @@ export function GameProvider({ children }) {
 
         consume("soul", card);
         playSfx(SUNDER, () => {
-            removeFromBoard(index);
+            removeFromBoard(card);
             // give React time to render the empty tile
             setTimeout(() => {
                 revealTile();

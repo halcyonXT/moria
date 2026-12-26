@@ -12,6 +12,7 @@ const DESCRIPTIONS = {
     place: ({ key }) => `Placed ${getName(key)}`,
     move: ({ key }) => `${getName(key)} moved`,
     attack: ({ key, targetKey, damage, isKill }) => `${getName(key)} ${isKill ? "killed" : "hit"} ${getName(targetKey)} (${damage})`,
+    retribution: ({ key, targetKey }) => `${getName(key)} died to ${getName(targetKey)}'s Retribution`,
     summon: ({ key }) => `${getName(key)} was summoned`,
     hollow: ({ key }) => `${getName(key)} appeared`,
     sacrifice: ({ key }) => `Sacrificed ${getName(key)}`,

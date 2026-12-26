@@ -34,17 +34,12 @@ let isInSpiel = false;
 
 function Tile(props) {
     const ctx = useGame();
-    const [hasAnimated, setHasAnimated] = React.useState(false);
+    const [isPoppingUp, setIsPoppingUp] = React.useState(!!props.animate);
     const [bg, setBg] = React.useState(inners[~~(Math.random() * (Object.keys(inners)).length)]);
     const [bg1, setBg1] = React.useState(overs[~~(Math.random() * 4)]);
     const body = props.card ?? ctx.board[props.index] ?? null;
 
     React.useEffect(() => {
-        if (props.animate) {
-            setTimeout(() => {
-                setHasAnimated(true);
-            }, 255)
-        }
         if (props.isInSpiel) {
             isInSpiel = true;
         }
@@ -61,7 +56,7 @@ function Tile(props) {
         <>
             <div id={`tile-${props.index}`} className={`tile 
                 ${ctx.selected?.id == body?.id ? 'selected' : ''} 
-                ${(props.animate && !hasAnimated) ? 'animate' : ''}
+                ${isPoppingUp ? 'animate' : ''}
                 ${ctx.boardAvailable[props.index] ? 'available' : ''}
                 ${ctx.boardTargets[props.index] ? 'target' : ''}
                 ${body?.side === 'red' ? 'enemy' : ''}
@@ -73,12 +68,16 @@ function Tile(props) {
             onClick={
                 () => ctx.select(props.index, body)
             }
+            onAnimationEnd={
+                (e) => { if (e.target === e.currentTarget) setIsPoppingUp(false); }
+            }
             style={{
                 width: `calc(100% / ${props.size} - ${gap}`, 
                 marginBottom: `${gap}`, 
                 marginRight: `${gap}`, 
                 height: `calc(100% / ${props.size} - ${gap}`, 
                 borderImageSource: body ? ((ctx.turn.side === "blue") ? `url("${bactive}")` : `url("${binactive}")`) : `url("${binactive}")`, // is there a character on this field or not
+                ...(isPoppingUp ? { animationDelay: `${props.popUpDelay ?? 0}ms` } : {}),
                 ...props.styleOverride
             }}>
                 {

@@ -53,7 +53,7 @@ export default {
 
         end(index, anims = []) {
             let realElement = document.querySelector(`#tile-${index}`);
-            realElement.children[0].remove();
+            realElement.querySelector('.sacrifice')?.remove();
             let a = realElement.animate([
                 { filter: "grayscale(0) blur(40px) sepia(1) saturate(10) hue-rotate(180deg)", opacity: 0, transform: "scale(1.65) rotate(5deg)" },
                 { filter: "grayscale(0) blur(0px) sepia(0) saturate(1) hue-rotate(0deg)", opacity: 1, transform: "scale(1) rotate(0deg)" }
@@ -154,6 +154,38 @@ export default {
                     [shake, fade, border, color, burst, reveal].forEach((animation) => animation.cancel());
                 });
             };
+        },
+    },
+
+    death: {
+        fall: [
+            { transform: 'scale(1)', filter: 'brightness(4)', opacity: 1 },
+            { transform: 'scale(1.05) rotate(-2deg)', filter: 'brightness(1) grayscale(1)', opacity: 1, offset: 0.35 },
+            { transform: 'translateY(12%) scale(0.85) rotate(5deg)', filter: 'brightness(0.3) grayscale(1) blur(3px)', opacity: 0 },
+        ],
+
+        /** the real card is gone right away, so this leaves a copy behind that falls apart */
+        begin(index) {
+            const tile = document.querySelector(`#tile-${index}`);
+            if (!tile?.querySelector('.card-wrapper')) return;
+
+            const copy = tile.cloneNode(true);
+            copy.removeAttribute('id');
+            copy.classList.remove('target', 'available', 'selected');
+            Object.assign(copy.style, {
+                position: 'absolute',
+                left: `${tile.offsetLeft}px`,
+                top: `${tile.offsetTop}px`,
+                width: `${tile.offsetWidth}px`,
+                height: `${tile.offsetHeight}px`,
+                margin: 0,
+                zIndex: 98,
+                pointerEvents: 'none',
+            });
+            tile.parentElement.append(copy);
+
+            const removeCopy = () => copy.remove();
+            copy.animate(this.fall, { duration: 800, easing: 'ease-in', fill: 'forwards' }).finished.then(removeCopy, removeCopy);
         },
     },
 
