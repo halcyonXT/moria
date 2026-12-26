@@ -27,6 +27,7 @@ const DESCRIPTIONS = {
         const effect = TRAITS[blessing] ?? AFFLICTIONS[pact];
         return `Enchanted ${getName(key)}${effect ? ` with ${effect.name}` : ""}`;
     },
+    blast: ({ key }) => `${getName(key)} died in the blast`,
     contingency: ({ key }) => `${getName(key)} died, karma too low`,
 }
 

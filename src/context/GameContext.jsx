@@ -7,9 +7,9 @@ import { chooseCard, getEnemyAction } from './enemyAI';
 import { useVanishCheck } from './useVanishCheck';
 import {
     boardSize, HAND_MAX, TROOPS_MAX, CARDS_PER_DRAW, POINTS_PER_TURN, POINT_COST, RESOURCE_MAX,
-    KARMA_MAX, KARMA_START, KARMA_COST, ATTACK_KARMA, KILL_KARMA, DOMINION_TURNS,
+    KARMA_MAX, KARMA_START, KARMA_COST, DOMINION_TURNS,
     clamp, createCard, getOtherSide, getMovement, getTargets, getControl, getTerritory, getTints, getTroopCount, getMarks,
-    resolveAttack, regenerate, exhaust, tireFromMoving, rollSummon, canFitSummon, rollHollow, getImbueOptions, getEnchantOptions,
+    resolveAttack, regenerate, exhaust, tireFromMoving, getMoveCost, getAttackKarma, rollSummon, canFitSummon, rollHollow, getImbueOptions, getEnchantOptions,
     getImbueRange, getEnchantOdds,
     getLuck, getDrawOdds, rollCards, keepCards, getDoomed, getTithe,
     canHoldPower, getForecast, getGoal, getRound, getShare, getStreak, isDominating, getWinner,
@@ -92,7 +92,9 @@ export function GameProvider({ children }) {
 
     const isPlayerTurn = turn.side === PLAYER && !winner;
     const canPlay = isPlayerTurn && !offer; // everything else waits while you're picking
-    const canAfford = (action) => turn.points >= POINT_COST[action];
+    const getCost = (action, card) => action === "move" ? getMoveCost(card) : POINT_COST[action];
+    /** card is only for moves, some of them are free */
+    const canAfford = (action, card) => turn.points >= getCost(action, card);
 
     // ----- what the board shows -----
 
@@ -102,7 +104,7 @@ export function GameProvider({ children }) {
 
     const isMineSelected = selected.side === PLAYER;
     const moveAction = selected.summons ? "summon" : (selected.index ? "move" : "place");
-    const boardAvailable = isMineSelected && canAfford(moveAction) ? toLookup(getCardMovement(selected)) : {};
+    const boardAvailable = isMineSelected && canAfford(moveAction, selected) ? toLookup(getCardMovement(selected)) : {};
     const boardTargets = isMineSelected && canAfford("attack") ? toLookup(getCardTargets(selected)) : {};
 
     // what an attack on every target would do, it really runs the attack so it's always right
@@ -142,10 +144,10 @@ export function GameProvider({ children }) {
         }));
     };
 
-    const spendPoints = (action, { breaksPeace = false } = {}) => {
+    const spendPoints = (action, { card, breaksPeace = false } = {}) => {
         setTurn(prev => ({
             ...prev,
-            points: prev.points - POINT_COST[action],
+            points: prev.points - getCost(action, card),
             peace: prev.peace && !breaksPeace,
         }));
     };
@@ -246,26 +248,30 @@ export function GameProvider({ children }) {
             return next;
         });
         remember({ side: card.side, type: "move", key: card.key, from: card.index, to });
-        spendPoints("move");
+        spendPoints("move", { card });
     };
 
     const attack = (from, to) => {
         const { side, key } = board[from];
-        const { board: nextBoard, leftover, damage, isKill, isPunished } = resolveAttack(board, from, to);
+        const { board: nextBoard, leftover, damage, isKill, isPunished, fallen } = resolveAttack(board, from, to);
 
         saveForUndo();
         Animations.attack.begin(from, to);
-        if (isKill) Animations.death.begin(to);
-        if (isPunished) Animations.death.begin(from);
+        for (const { index } of fallen) Animations.death.begin(index);
         setCalmTurns(0);
         setBoard(nextBoard);
         changeResources(side, ({ blood, soul, karma }) => ({
             blood: Math.min(blood + leftover.blood, RESOURCE_MAX),
             soul: Math.min(soul + leftover.soul, RESOURCE_MAX),
-            karma: Math.max(karma - ATTACK_KARMA - (isKill ? KILL_KARMA : 0), 0),
+            karma: Math.max(karma - getAttackKarma(board[from], isKill), 0),
         }));
-        remember({ side, type: "attack", key, targetKey: board[to].key, from, to, damage, isKill, gone: isKill ? [board[to].id] : [] });
-        if (isPunished) remember({ side, type: "retribution", key, targetKey: board[to].key, to: from, gone: [board[from].id] });
+        remember({ side, type: "attack", key, targetKey: board[to].key, from, to, damage, isKill, gone: fallen.map(({ id }) => id) });
+        if (isPunished) remember({ side, type: "retribution", key, targetKey: board[to].key, to: from });
+        // whoever got caught in a rite
+        for (const other of fallen) {
+            if (other.index === to || (other.index === from && isPunished)) continue;
+            remember({ side, type: "blast", key: other.key, to: other.index });
+        }
         spendPoints("attack", { breaksPeace: true });
     };
 

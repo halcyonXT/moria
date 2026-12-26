@@ -38,7 +38,7 @@ const TRAITS = {
     },
     "veil": {
         name: "Veil",
-        description: "Takes 2 less damage from anyone who isn't right next to it, but always at least 1",
+        description: "Takes 2 less damage from anyone not right next to it, but at least 1",
         symbol: "◐"
     },
     "judgement": {
@@ -55,6 +55,51 @@ const TRAITS = {
         name: "Communion",
         description: "Your cards right next to it regain 1 more shield per turn",
         symbol: "✢"
+    },
+    "innocence": {
+        name: "Innocence",
+        description: "Its attacks and kills don't cost any karma",
+        symbol: "○"
+    },
+    "harvest": {
+        name: "Harvest",
+        description: "Every kill restores all of its shield, blood and soul",
+        symbol: "☽"
+    },
+    "haste": {
+        name: "Haste",
+        description: "Moving it is free",
+        symbol: "⇶"
+    },
+    "authority": {
+        name: "Authority",
+        description: "Also controls the tiles on its left and right",
+        symbol: "♜"
+    },
+    // the rites, the best there is
+    "rapture": {
+        name: "Rite of Rapture",
+        description: "When it kills, every enemy within 2 tiles of the victim takes 4 damage",
+        symbol: "✺",
+        isRite: true
+    },
+    "hive": {
+        name: "Rite of the Hive",
+        description: "Your cards right next to it deal 2 more damage",
+        symbol: "⬡",
+        isRite: true
+    },
+    "absolution": {
+        name: "Rite of Absolution",
+        description: "Its attacks go straight through shields",
+        symbol: "❂",
+        isRite: true
+    },
+    "restoration": {
+        name: "Rite of Restoration",
+        description: "Comes back from its first death with everything restored and 2 more attack",
+        symbol: "☥",
+        isRite: true
     },
     "hollow": {
         name: "Hollow",
@@ -99,7 +144,7 @@ const AFFLICTIONS = {
         description: "Dies the moment its side's karma is 50 or less",
         symbol: "⌛︎"
     },
-    // pacts, a card can only have one
+    // pacts, a card can have two
     "guilt": {
         name: "Pact of Guilt",
         description: "Has 2 more attack, but never recovers on its own",
@@ -123,6 +168,25 @@ const AFFLICTIONS = {
         description: "Has 8 more shield, but can only move 1 tile at a time",
         symbol: "▣",
         isPact: true
+    },
+    "insomnia": {
+        name: "Pact of Insomnia",
+        description: "Moves for free and can attack after it, but loses 1 health a turn",
+        symbol: "☾",
+        isPact: true
+    },
+    "murder": {
+        name: "Pact of Murder",
+        description: "Gains 1 attack with every kill, but every kill costs 5 more karma",
+        symbol: "♆",
+        isPact: true
+    },
+    "ruin": {
+        name: "Rite of Ruin",
+        description: "Has 2 more attack, but its death deals 6 damage to everything next to it",
+        symbol: "✹",
+        isPact: true,
+        isRite: true
     }
     // ...
 };

@@ -44,6 +44,8 @@ function DrawOffer({ offer, pick }) {
     )
 }
 
+const isRite = ({ blessing, pact }) => !!(TRAITS[blessing] ?? AFFLICTIONS[pact])?.isRite;
+
 /** 3 ways an imbue or enchant can go */
 function UpgradeOffer({ offer, pick }) {
     const { type, card, options, kept } = offer;
@@ -53,7 +55,7 @@ function UpgradeOffer({ offer, pick }) {
             <div className="offer-title">{type === "imbue" ? "Imbue" : "Enchant"} {CARDS[card.key].name}</div>
             {
                 options.map((option, i) => (
-                    <div key={i} className={`offer-option ${kept ? (kept.includes(option) ? 'picked' : 'destroyed') : ''}`} onClick={() => pick(option)}>
+                    <div key={i} className={`offer-option ${isRite(option) ? 'rite' : ''} ${kept ? (kept.includes(option) ? 'picked' : 'destroyed') : ''}`} onClick={() => pick(option)}>
                         {type === "imbue" ? <Gains gains={option.gains} /> : <Effect option={option} />}
                     </div>
                 ))

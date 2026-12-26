@@ -741,7 +741,7 @@
     --trail: 225, 215, 190; /* moves and new cards */
 }
 
-.trail .trail-attack, .trail .trail-sacrifice, .trail .trail-retribution, .trail .trail-contingency {
+.trail .trail-attack, .trail .trail-sacrifice, .trail .trail-retribution, .trail .trail-contingency, .trail .trail-blast {
     --trail: 255, 70, 70;
 }
 
@@ -854,24 +854,24 @@
 
 /* ---------- enchanted cards ---------- */
 
-/* one blessing is holographic, two or more is polychrome */
+/* one blessing is holographic, two or more is polychrome, a rite is prismatic no matter how many there are */
 /* both are off while the card is a target, so the red always shows */
-.tile.holographic, .tile.polychrome {
+.tile.holographic, .tile.polychrome, .tile.prismatic {
     isolation: isolate; /* the overlays only blend with their own card */
 }
 
-.tile.holographic:not(.target), .tile.polychrome:not(.target) {
+.tile.holographic:not(.target), .tile.polychrome:not(.target), .tile.prismatic:not(.target) {
     background-color: black;
     box-shadow: 0 0 0 calc(4 * var(--au)) black; /* solid backing, otherwise the overlay shows through the gaps */
 }
 
 /* the name and stats stay above the overlays, otherwise you lose the red names of enemies */
-.tile:is(.holographic, .polychrome) :is(.card-mid, .card-stats, .card-bars) {
+.tile:is(.holographic, .polychrome, .prismatic) :is(.card-mid, .card-stats, .card-bars) {
     z-index: 11;
 }
 
-.tile:is(.holographic, .polychrome):not(.target) .card-wrapper::before,
-.tile:is(.holographic, .polychrome):not(.target) .card-wrapper::after {
+.tile:is(.holographic, .polychrome, .prismatic):not(.target) .card-wrapper::before,
+.tile:is(.holographic, .polychrome, .prismatic):not(.target) .card-wrapper::after {
     content: "";
     position: absolute;
     z-index: 10;
@@ -879,13 +879,13 @@
 }
 
 /* screen lights up the black parts */
-.tile:is(.holographic, .polychrome) .card-wrapper::before {
+.tile:is(.holographic, .polychrome, .prismatic) .card-wrapper::before {
     inset: 0;
     mix-blend-mode: screen;
 }
 
 /* multiply colors the white parts, red art stays mostly red */
-.tile:is(.holographic, .polychrome) .card-wrapper::after {
+.tile:is(.holographic, .polychrome, .prismatic) .card-wrapper::after {
     inset: calc(-10 * var(--au));
     opacity: 0.75; /* how strong the colors are */
     mix-blend-mode: multiply;
@@ -917,6 +917,99 @@
 
 .tile.polychrome .card-wrapper::after {
     background-image: linear-gradient(115deg, rgb(255, 107, 107), rgb(255, 211, 107), rgb(125, 255, 138), rgb(107, 220, 255), rgb(161, 123, 255), rgb(255, 107, 224), rgb(255, 107, 107));
+}
+
+/* the effects only color what's white, so the red border of an enemy card turns pale first. Black stays black */
+.border-bleach {
+    position: absolute;
+    inset: calc(-8 * var(--au)); /* covers the border and nothing inside of it */
+    padding: calc(8 * var(--au));
+    z-index: 9;
+    pointer-events: none;
+    backdrop-filter: grayscale(1) brightness(4.7);
+    mask: linear-gradient(black, black), linear-gradient(black, black) content-box;
+    mask-composite: exclude;
+    opacity: 0.8;
+}
+
+/* with only a pact the top stays red */
+.tile.pact:not(.holographic, .polychrome, .prismatic) .border-bleach {
+    mask: linear-gradient(to top, black 40%, transparent 75%), linear-gradient(black, black), linear-gradient(black, black) content-box;
+    mask-composite: intersect, exclude;
+}
+
+.tile.pact-deep:not(.holographic, .polychrome, .prismatic) .border-bleach {
+    mask: linear-gradient(to top, black 65%, transparent), linear-gradient(black, black), linear-gradient(black, black) content-box;
+    mask-composite: intersect, exclude;
+}
+
+.tile.target .border-bleach {
+    display: none;
+}
+
+/* a soft light behind the art, it fades out before the border like the red one on targets */
+.tile.prismatic .card-wrapper::before {
+    background: radial-gradient(circle, rgb(105, 100, 130), rgb(45, 48, 68) 38%, black 68%);
+    animation: prism-breathe 3s ease-in-out infinite alternate;
+}
+
+@keyframes prism-breathe {
+    from {
+        opacity: 0.45;
+    }
+    to {
+        opacity: 0.9;
+    }
+}
+
+/* pastels with a white shine between them */
+.tile.prismatic .card-wrapper::after {
+    opacity: 1;
+    background-image: linear-gradient(115deg,
+        white, rgb(255, 165, 220) 11%, rgb(205, 170, 255) 22%, white 33%, rgb(150, 205, 255) 45%,
+        rgb(150, 255, 225) 56%, white 67%, rgb(255, 180, 235) 78%, rgb(185, 185, 255) 89%, white);
+    animation-duration: 5s;
+}
+
+/* sparkles, every one is a small plus made of two lines */
+.tile.prismatic:not(.target)::before {
+    --line: linear-gradient(white, white) no-repeat;
+    --tall: calc(2 * var(--au)) calc(10 * var(--au));
+    --wide: calc(10 * var(--au)) calc(2 * var(--au));
+    content: "";
+    position: absolute;
+    inset: calc(-10 * var(--au));
+    z-index: 12;
+    pointer-events: none;
+    background:
+        var(--line) calc(var(--x1) + 4 * var(--au)) var(--y1) / var(--tall), var(--line) var(--x1) calc(var(--y1) + 4 * var(--au)) / var(--wide),
+        var(--line) calc(var(--x2) + 4 * var(--au)) var(--y2) / var(--tall), var(--line) var(--x2) calc(var(--y2) + 4 * var(--au)) / var(--wide);
+    animation: prism-sparkle 3.2s step-end infinite, prism-twinkle 800ms ease-in-out infinite;
+}
+
+/* they jump somewhere else every time they fade out, x and y are from the top left corner */
+@keyframes prism-sparkle {
+    0% {
+        --x1: 0px; --y1: calc(20 * var(--au)); --x2: calc(62 * var(--au)); --y2: calc(58 * var(--au));
+    }
+    25% {
+        --x1: calc(58 * var(--au)); --y1: calc(8 * var(--au)); --x2: calc(6 * var(--au)); --y2: calc(50 * var(--au));
+    }
+    50% {
+        --x1: calc(30 * var(--au)); --y1: calc(2 * var(--au)); --x2: calc(60 * var(--au)); --y2: calc(36 * var(--au));
+    }
+    75% {
+        --x1: calc(10 * var(--au)); --y1: calc(4 * var(--au)); --x2: calc(40 * var(--au)); --y2: calc(60 * var(--au));
+    }
+}
+
+@keyframes prism-twinkle {
+    0%, 100% {
+        opacity: 0;
+    }
+    50% {
+        opacity: 1;
+    }
 }
 
 @keyframes enchanted-shift {
@@ -970,6 +1063,30 @@
     mix-blend-mode: multiply;
     background: linear-gradient(to top, rgb(var(--rot)) 25%, white 75%);
     animation: pact-breathe 3s ease-in-out infinite alternate;
+}
+
+/* the enchanted overlays only get the top of the card, the bottom belongs to the rot */
+.tile.pact .card-wrapper::before, .tile.pact .card-wrapper::after {
+    --enchanted: 50%;
+    mask-image: linear-gradient(to bottom, black calc(var(--enchanted) - 22%), transparent var(--enchanted));
+}
+
+/* two pacts: the rot is darker and climbs almost to the top */
+.tile.pact-deep {
+    --rot: 88, 32, 150;
+}
+
+.tile.pact-deep:not(.target)::after {
+    background: linear-gradient(to top, rgb(var(--rot)) 55%, rgb(190, 150, 225) 82%, white);
+}
+
+.tile.pact-deep .card-wrapper::before, .tile.pact-deep .card-wrapper::after {
+    --enchanted: 34%;
+}
+
+/* the second ghost is always on the other side */
+.card-ghost + .card-ghost .card-top-inner {
+    animation-delay: -2.5s;
 }
 
 @keyframes pact-breathe {

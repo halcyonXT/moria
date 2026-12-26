@@ -59,9 +59,9 @@ const HOLLOW_CHANCE = { calm: 0.03, cursed: 0.14 }; // at full karma and at none
 
 // what an enchant can offer, from weak to strong
 const BLESSINGS = {
-    minor: ["recovery", "ward", "devotion", "veil"],
-    major: ["retribution", "judgement", "clarity", "communion"],
-    grand: ["recovery2", "preservation", "zeal"],
+    minor: ["recovery", "ward", "devotion", "veil", "innocence"],
+    major: ["retribution", "judgement", "clarity", "communion", "harvest", "haste"],
+    grand: ["recovery2", "preservation", "zeal", "authority"],
 };
 // power is how good an enchant is, from 0 to 1. A tier starts showing up above "from" and never gets likelier than "max"
 const BLESSING_ODDS = {
@@ -70,29 +70,46 @@ const BLESSING_ODDS = {
 };
 const BLESSING_POWER = 0.08; // anything weaker only gives soul
 
-// deals with the Hollows: they count as curses, a card can only have one. gains are permanent, the price is in the rules
+// the best there is. At most one of the choices is a rite, it takes a lot of soul and good karma. Ruin is also a pact
+const RITES = ["rapture", "hive", "absolution", "restoration", "ruin"];
+const RITE_ODDS = { from: 0.45, growth: 0.65, max: 0.35 }; // works like the tiers above, it's about 20% with full soul and full karma
+
+// deals with the Hollows: they count as curses. gains are permanent, the price is in the rules
 const PACTS = {
     guilt: { attack: 2 },
     ego: { attack: 1, defense: 2 },
     fear: { range: 1, attack: 1 },
     excess: { defense: 8 },
+    insomnia: {},
+    murder: {},
+    ruin: { attack: 2 },
 };
 const PACT_CHANCE = { calm: 0.2, cursed: 0.6 }; // that one of the choices is a pact, at full karma and at none
+const PACTS_MAX = 2; // per card
 const EGO_KARMA = 3; // what it costs its side every turn
 const FEAR_DAMAGE = 2;
+const MURDER_KARMA = 5; // for every kill
+const RUIN_DAMAGE = 6;
 
-// blessings and pacts that don't make sense on the same card
+// these don't make sense on the same card, it works in both directions
 const CONFLICTS = {
-    recovery: ["recovery2", "guilt"],
-    recovery2: ["guilt"],
     guilt: ["recovery", "recovery2"],
+    insomnia: ["recovery", "recovery2", "zeal", "haste"],
+    excess: ["zeal"],
+    murder: ["innocence"],
 };
+// useless for a card that can't attack
+const ATTACK_ONLY = ["innocence", "judgement", "clarity", "harvest", "zeal", "rapture", "absolution", "murder"];
 
 // the first one is just a better version of the second one
-const UPGRADES = { recovery2: "recovery" };
+const UPGRADES = { recovery2: "recovery", restoration: "preservation" };
 
 const VEIL_BLOCK = 2;
 const JUDGEMENT_DAMAGE = 2;
+const HIVE_DAMAGE = 2;
+const RAPTURE_DAMAGE = 4;
+const RAPTURE_REACH = 2;
+const RESTORATION_ATTACK = 2;
 const RETRIBUTION_DAMAGE = 2;
 
 // every imbue point goes to a random one of these, so attack is the rarest
@@ -132,8 +149,20 @@ const afflict = (card, name) => ({ ...card, afflictions: [...new Set([...card.af
 
 export const exhaust = (card) => afflict(card, "exhausted");
 
-/** moving exhausts a card, but with zeal it can still attack */
-export const tireFromMoving = (card) => card.traits.includes("zeal") ? afflict(card, "winded") : exhaust(card);
+const isSleepless = (card) => card.afflictions.includes("insomnia");
+
+/** moving exhausts a card, but with zeal or insomnia it can still attack */
+export const tireFromMoving = (card) => card.traits.includes("zeal") || isSleepless(card) ? afflict(card, "winded") : exhaust(card);
+
+/** how many points it takes to move this card */
+export const getMoveCost = (card) => card.traits.includes("haste") || isSleepless(card) ? 0 : POINT_COST.move;
+
+/** how much karma an attack costs */
+export const getAttackKarma = (card, isKill) => {
+    if (card.traits.includes("innocence")) return 0;
+    if (!isKill) return ATTACK_KARMA;
+    return ATTACK_KARMA + KILL_KARMA + (card.afflictions.includes("murder") ? MURDER_KARMA : 0);
+};
 
 const pickRandom = (list) => list[~~(Math.random() * list.length)];
 
@@ -286,7 +315,7 @@ export const getTargets = (card, board) => {
 
 // ---------- territory ----------
 
-/** every tile straight behind the card, back to its own edge or to the first card in the way */
+/** every tile straight behind the card, back to its own edge or to the first card in the way. With authority also the ones on its sides */
 export const getControl = (card, board) => {
     if (!card.index || isHollow(card)) return [];
 
@@ -295,6 +324,12 @@ export const getControl = (card, board) => {
     for (let tile = card.index + back; tile >= 1 && tile <= tileCount; tile += back) {
         if (board[tile]) break;
         tiles.push(tile);
+    }
+    if (card.traits.includes("authority")) {
+        for (let tile of [card.index - 1, card.index + 1]) {
+            const isSameRow = tile >= 1 && getRow(tile) === getRow(card.index);
+            if (isSameRow && !board[tile]) tiles.push(tile);
+        }
     }
     return tiles;
 };
@@ -405,11 +440,19 @@ export const getWinner = ({ board, side, streak, turnsPlayed }) => {
 
 // ---------- threats ----------
 
+/** how many of its own side's cards right next to it have a blessing */
+const countNeighbours = (card, board, trait) => (
+    Object.values(board).filter(({ side, index, traits }) => (
+        side === card.side && index !== card.index && traits.includes(trait) && getDistance(index, card.index) === 1
+    )).length
+);
+
 /** attacks get weaker the further they go */
-export const getDamage = (attacker, target) => {
+export const getDamage = (attacker, target, board) => {
     const tilesAfterFirst = getDistance(attacker.index, target.index) - 1;
     const falloff = attacker.traits.includes("clarity") ? 0 : RANGE_FALLOFF;
     let damage = attacker.stats.attack * (1 - falloff * tilesAfterFirst);
+    damage += countNeighbours(attacker, board, "hive") * HIVE_DAMAGE;
     if (attacker.traits.includes("judgement") && target.afflictions.includes("wounded")) damage += JUDGEMENT_DAMAGE;
     if (target.traits.includes("ward")) damage -= 1;
     if (target.traits.includes("veil") && tilesAfterFirst > 0) damage -= VEIL_BLOCK;
@@ -421,7 +464,7 @@ export const getDamage = (attacker, target) => {
 export const getThreats = (attackers, board) => {
     let outp = {};
     for (let card of attackers) {
-        for (let tile of getTargets(card, board)) outp[tile] = [...(outp[tile] ?? []), getDamage(card, board[tile])];
+        for (let tile of getTargets(card, board)) outp[tile] = [...(outp[tile] ?? []), getDamage(card, board[tile], board)];
     }
     return outp;
 };
@@ -446,41 +489,77 @@ export const getMarks = (board, turnSide) => {
 
 // ---------- combat ----------
 
+/** full shield, blood and soul */
+const restore = (stats) => ({ ...stats, defense: stats.maxDefense, blood: stats.maxBlood, soul: stats.maxSoul });
+
 /** defense takes the hit first, then blood, then soul. The card is null if it died */
-const takeDamage = (card, damage) => {
+const takeDamage = (card, damage, { ignoresShield = false } = {}) => {
     const stats = { ...card.stats };
+    // a card with only a shield has nothing behind it to hit
+    const isPierced = ignoresShield && stats.blood + stats.soul > 0;
     let lost = {};
     for (const stat of DAMAGE_ORDER) {
-        lost[stat] = Math.min(stats[stat], damage);
+        lost[stat] = isPierced && stat === "defense" ? 0 : Math.min(stats[stat], damage);
         stats[stat] -= lost[stat];
         damage -= lost[stat];
     }
 
     const hurt = afflict({ ...card, stats }, "wounded");
-    if (getHealth(hurt) > 0) return { card: hurt, lost };
-    if (!hurt.traits.includes("preservation")) return { card: null, lost };
+    const isDead = isPierced ? stats.blood + stats.soul <= 0 : getHealth(hurt) <= 0;
+    if (!isDead) return { card: hurt, lost };
 
-    stats.defense = 1; // survives once, then the blessing is gone
-    return { card: { ...hurt, traits: hurt.traits.filter((name) => name !== "preservation") }, lost };
+    // these save it once, then the blessing is gone
+    const saviour = ["restoration", "preservation"].find((name) => hurt.traits.includes(name));
+    if (!saviour) return { card: null, lost };
+    hurt.stats = saviour === "restoration" ? { ...restore(stats), attack: stats.attack + RESTORATION_ATTACK } : { ...stats, defense: 1 };
+    return { card: { ...hurt, traits: hurt.traits.filter((name) => name !== saviour) }, lost };
 };
 
-/** returns the new board, the blood and soul left over for the attacker's player, and what happened */
+/** returns the new board, the blood and soul left over for the attacker's player, and what happened. fallen is every card that died */
 export const resolveAttack = (board, from, to) => {
     const attacker = board[from];
     const target = board[to];
     const next = { ...board, [from]: exhaust(attacker) };
+    const lost = { blood: 0, soul: 0 }; // by the attacker's enemies
+    const fallen = [];
 
-    const damage = getDamage(attacker, target);
-    const { card: hurt, lost } = takeDamage(target, damage);
-    let isPunished = false; // the attacker died to retribution
-    if (hurt) next[to] = hurt;
-    else delete next[to];
+    /** returns if it died */
+    const hit = (tile, damage, options) => {
+        const card = next[tile];
+        const { card: hurt, lost: lostNow } = takeDamage(card, damage, options);
+        if (card.side !== attacker.side) {
+            lost.blood += lostNow.blood;
+            lost.soul += lostNow.soul;
+        }
+        if (hurt) {
+            next[tile] = hurt;
+            return false;
+        }
+        delete next[tile];
+        fallen.push(card);
+        return true;
+    };
+    /** hits everything around a tile that isn't filtered out */
+    const blast = (tile, damage, reach, shouldHit = () => true) => {
+        const caught = Object.values(next).filter((card) => getDistance(card.index, tile) <= reach && shouldHit(card));
+        for (const { index } of caught) hit(index, damage);
+    };
 
-    if (target.traits.includes("retribution")) {
-        const { card: punished } = takeDamage(next[from], RETRIBUTION_DAMAGE);
-        if (punished) next[from] = punished;
-        else delete next[from];
-        isPunished = !punished;
+    const damage = getDamage(attacker, target, board);
+    const isKill = hit(to, damage, { ignoresShield: attacker.traits.includes("absolution") });
+    if (isKill && attacker.traits.includes("rapture")) blast(to, RAPTURE_DAMAGE, RAPTURE_REACH, (card) => card.side !== attacker.side);
+    const isPunished = target.traits.includes("retribution") && hit(from, RETRIBUTION_DAMAGE); // the attacker died to it
+
+    // fallen can grow while this runs, one ruin can set off another
+    for (const card of fallen) {
+        if (card.afflictions.includes("ruin")) blast(card.index, RUIN_DAMAGE, 1);
+    }
+
+    if (isKill && next[from]) {
+        const card = next[from];
+        const stats = card.traits.includes("harvest") ? restore(card.stats) : card.stats;
+        const growth = card.afflictions.includes("murder") ? 1 : 0;
+        next[from] = { ...card, stats: { ...stats, attack: stats.attack + growth } };
     }
 
     // lost blood and soul heal the attacker's side, nearest card first, ties are random
@@ -502,23 +581,23 @@ export const resolveAttack = (board, from, to) => {
         leftover[stat] = pool;
     }
 
-    return { board: next, leftover, damage, isKill: !hurt, isPunished };
+    return { board: next, leftover, damage, isKill, isPunished, fallen };
 };
 
 /** how much shield and blood a card gets back by itself every turn */
 const getRegen = ({ traits, afflictions }) => {
-    if (afflictions.includes("guilt")) return 0;
+    if (afflictions.includes("guilt") || afflictions.includes("insomnia")) return 0;
     if (traits.includes("recovery2")) return 3;
     if (traits.includes("recovery")) return 2;
     return 1;
 };
 
-/** the shield a card gets from the ones next to it */
-const getCommunion = (card, board) => (
-    Object.values(board).filter(({ side, index, traits }) => (
-        side === card.side && index !== card.index && traits.includes("communion") && getDistance(index, card.index) === 1
-    )).length
-);
+/** what insomnia takes every turn, it never kills */
+const loseSleep = (card) => {
+    const stat = DAMAGE_ORDER.find((name) => card.stats[name] > 0);
+    if (!isSleepless(card) || getHealth(card) <= 1) return card;
+    return { ...card, stats: { ...card.stats, [stat]: card.stats[stat] - 1 } };
+};
 
 /** runs when a side's turn starts: its cards recover, and whatever only lasts a turn clears for the other side */
 export const regenerate = (board, side) => {
@@ -533,15 +612,15 @@ export const regenerate = (board, side) => {
 
         const isWounded = afflictions.includes("wounded");
         const regen = getRegen(card);
-        next[index] = {
+        next[index] = loseSleep({
             ...card,
             stats: {
                 ...stats,
-                defense: Math.min(stats.defense + regen + getCommunion(card, board), stats.maxDefense),
+                defense: Math.min(stats.defense + regen + countNeighbours(card, board, "communion"), stats.maxDefense),
                 blood: isWounded ? stats.blood : Math.min(stats.blood + regen, stats.maxBlood),
                 soul: traits.includes("devotion") ? Math.min(stats.soul + 1, stats.maxSoul) : stats.soul,
             },
-        };
+        });
     }
     return next;
 };
@@ -634,7 +713,12 @@ export const getImbueOptions = (card, blood, luck, rate = getYield(luck)) => {
 /** does this blessing or pact do anything for the card */
 const canReceive = (card, name) => {
     const names = [...card.traits, ...card.afflictions];
-    if (names.includes(name) || CONFLICTS[name]?.some((other) => names.includes(other))) return false;
+    const isUseless = (other) => (
+        other === name || UPGRADES[other] === name || CONFLICTS[name]?.includes(other) || CONFLICTS[other]?.includes(name)
+    );
+    if (names.some(isUseless)) return false;
+    if (name in PACTS && names.filter((other) => other in PACTS).length >= PACTS_MAX) return false;
+    if (ATTACK_ONLY.includes(name) && !card.stats.attack) return false;
     // with 1 range there's no damage to lose with distance, and no movement to give up
     return !["clarity", "excess"].includes(name) || card.stats.range > 1;
 };
@@ -644,10 +728,8 @@ const getEnchantPower = (soul, rate) => (soul / RESOURCE_MAX) * rate;
 /** the permanent soul every enchant gives */
 const getSoulBonus = (soul, rate) => Math.max(1, Math.round((soul * rate) / 2));
 
-const getTierChance = (tier, power) => {
-    const { from, growth, max } = BLESSING_ODDS[tier];
-    return clamp((power - from) * growth, 0, max);
-};
+const getChance = ({ from, growth, max }, power) => clamp((power - from) * growth, 0, max);
+const getTierChance = (tier, power) => getChance(BLESSING_ODDS[tier], power);
 
 const rollBlessingTier = (power) => {
     let roll = Math.random();
@@ -661,10 +743,10 @@ const rollBlessingTier = (power) => {
 /** the lower your karma, the more often a Hollow offers a deal */
 const getPactChance = (luck) => PACT_CHANCE.cursed + (PACT_CHANCE.calm - PACT_CHANCE.cursed) * (luck / KARMA_MAX);
 
-/** what to expect from an enchant. The tiers are for every choice and add up to 1 with nothing, pact is for one of the choices */
+/** what to expect from an enchant. The tiers are for every choice and add up to 1 with nothing, rite and pact are for one of the choices */
 export const getEnchantOdds = (soul, luck) => {
     const SAMPLES = 50; // the yield is random, so this is the average over all of them
-    let outp = { nothing: 0, minor: 0, major: 0, grand: 0 };
+    let outp = { nothing: 0, minor: 0, major: 0, grand: 0, rite: 0 };
     for (let i = 0; i < SAMPLES; i++) {
         const power = getEnchantPower(soul, getYield(luck, (i + 0.5) / SAMPLES));
         const isWeak = power < BLESSING_POWER;
@@ -672,6 +754,7 @@ export const getEnchantOdds = (soul, luck) => {
         const major = isWeak ? 0 : getTierChance("major", power);
         outp.nothing += (isWeak ? 1 : 0) / SAMPLES;
         outp.grand += grand / SAMPLES;
+        outp.rite += getChance(RITE_ODDS, power) / SAMPLES;
         outp.major += major / SAMPLES;
         outp.minor += (isWeak ? 0 : 1 - grand - major) / SAMPLES;
     }
@@ -693,9 +776,13 @@ const rollBlessings = (card, power) => {
 };
 
 const rollPact = (card, luck) => {
-    const hasPact = Object.keys(PACTS).some((name) => card.afflictions.includes(name));
-    if (hasPact || Math.random() >= getPactChance(luck)) return null;
-    return pickRandom(Object.keys(PACTS).filter((name) => canReceive(card, name)));
+    if (Math.random() >= getPactChance(luck)) return null;
+    return pickRandom(Object.keys(PACTS).filter((name) => !RITES.includes(name) && canReceive(card, name)));
+};
+
+const rollRite = (card, power) => {
+    if (Math.random() >= getChance(RITE_ODDS, power)) return null;
+    return pickRandom(RITES.filter((name) => canReceive(card, name)));
 };
 
 const bless = (card, blessing) => {
@@ -709,7 +796,7 @@ const signPact = (card, pact) => {
     return { ...afflict(card, pact), stats };
 };
 
-/** blessings the card doesn't have yet, and sometimes a pact. All of them refill lost soul and add a bit of permanent soul */
+/** blessings the card doesn't have yet, and sometimes a rite or a pact. All of them refill lost soul and add a bit of permanent soul */
 export const getEnchantOptions = (card, soul, luck, rate = getYield(luck)) => {
     const power = getEnchantPower(soul, rate);
     const bonus = getSoulBonus(soul, rate);
@@ -718,10 +805,13 @@ export const getEnchantOptions = (card, soul, luck, rate = getYield(luck)) => {
     const filled = { ...card, stats };
     const soulGain = { bonus, restored: stats.soul - card.stats.soul - bonus };
 
-    let options = rollBlessings(card, power).map((blessing) => ({ blessing, soulGain, card: bless(filled, blessing) }));
+    const options = rollBlessings(card, power).map((blessing) => ({ blessing, soulGain, card: bless(filled, blessing) }));
     if (options.length === 0) options.push({ soulGain, card: filled }); // too weak for a blessing, it still gets the soul
 
     const pact = rollPact(card, luck);
-    if (pact) options = [...options.slice(0, CHOICES - 1), { pact, soulGain, card: signPact(filled, pact) }];
-    return options;
+    const rite = rollRite(card, power);
+    const special = [rite, pact].filter(Boolean).map((name) => (
+        name in PACTS ? { pact: name, soulGain, card: signPact(filled, name) } : { blessing: name, soulGain, card: bless(filled, name) }
+    ));
+    return [...options.slice(0, CHOICES - special.length), ...special];
 };

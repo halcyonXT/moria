@@ -120,11 +120,12 @@ const getImbueTooltip = ({ blood, imbueRange, selected }) => {
 
 const getEnchantTooltip = ({ soul, enchantOdds }) => {
     if (!soul) return "Turns your soul into a blessing. You don't have any soul right now.";
-    const { nothing, minor, major, grand, pact, soul: bonus } = enchantOdds;
+    const { nothing, minor, major, grand, rite, pact, soul: bonus } = enchantOdds;
     return `Spends all your soul (${soul}). You pick one of up to ${CHOICES}.\n\n`
         + `Permanent soul +${range(bonus)}\n`
         + (nothing > 0 ? `No blessing ${percent(nothing)}\n` : "")
         + `Minor ${percent(minor)}\nMajor ${percent(major)}\nGrand ${percent(grand)}\n\n`
+        + (rite > 0 ? `Chance that a rite is offered ${percent(rite)}\n` : "")
         + `Chance that a pact is offered ${percent(pact)}\n\n`
         + "More soul and better karma, better blessings. Worse karma, more pacts.";
 };

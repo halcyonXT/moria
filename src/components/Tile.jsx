@@ -67,7 +67,8 @@ function Tile(props) {
     const [bg1, setBg1] = React.useState(overs[~~(Math.random() * 4)]);
     const body = props.card ?? ctx.board[props.index] ?? null;
     const enchants = body ? getEnchants(body).length : 0; // the ones it was born with don't count
-    const hasPact = body?.afflictions.some((name) => AFFLICTIONS[name].isPact);
+    const hasRite = body?.traits.some((name) => TRAITS[name].isRite) || body?.afflictions.some((name) => AFFLICTIONS[name].isRite);
+    const pacts = body?.afflictions.filter((name) => AFFLICTIONS[name].isPact) ?? [];
 
     React.useEffect(() => {
         if (props.isInSpiel) {
@@ -92,9 +93,11 @@ function Tile(props) {
                 ${ctx.boardAvailable[props.index] ? 'available' : ''}
                 ${ctx.boardTargets[props.index] ? 'target' : ''}
                 ${body?.side === 'red' ? 'enemy' : ''}
-                ${enchants === 1 ? 'holographic' : ''}
-                ${enchants > 1 ? 'polychrome' : ''}
-                ${hasPact ? 'pact' : ''}
+                ${hasRite ? 'prismatic' : ''}
+                ${!hasRite && enchants === 1 ? 'holographic' : ''}
+                ${!hasRite && enchants > 1 ? 'polychrome' : ''}
+                ${pacts.length > 0 ? 'pact' : ''}
+                ${pacts.length > 1 ? 'pact-deep' : ''}
                 ${!body ? (ctx.tints[props.index] ?? '') : ''}
             `
             } 
@@ -121,7 +124,12 @@ function Tile(props) {
                             <img className='tile-inner' src={bg1} style={{position: 'absolute', pointerEvents: 'none', zIndex: '9', mixBlendMode: 'lighten', filter: 'brightness(2)'}}/>
                         }
                         <div className='card-wrapper'>
-                            {hasPact && <div className="card-top card-ghost"><img src={CARDS[body.key].image} className="card-top-inner" /></div>}
+                            {body.side === "red" && (hasRite || enchants > 0 || pacts.length > 0) && <div className="border-bleach"></div>}
+                            {
+                                pacts.map((name) => ( // everyone it made a deal with
+                                    <div key={name} className="card-top card-ghost"><img src={CARDS[body.key].image} className="card-top-inner" /></div>
+                                ))
+                            }
                             <div className="card-top">
                                 <img src={CARDS[body.key].image} className="card-top-inner" />
                             </div>

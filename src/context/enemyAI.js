@@ -1,6 +1,6 @@
 import {
-    ATTACK_KARMA, boardSize, CONTINGENCY_KARMA, clamp, HAND_MAX, KARMA_COST, KARMA_MAX, KILL_KARMA, LEFTOVER_KARMA, POINT_COST, RESOURCE_MAX, TROOPS_MAX,
-    canFitSummon, canHoldPower, exhaust, getDistance, getEnchantOptions, getGoal, getHealth, getImbueOptions, getLuck, getMovement, getOtherSide, getRound, getRow, getTargets, getTerritory,
+    boardSize, CONTINGENCY_KARMA, clamp, HAND_MAX, KARMA_COST, KARMA_MAX, LEFTOVER_KARMA, POINT_COST, RESOURCE_MAX, TROOPS_MAX,
+    canFitSummon, canHoldPower, exhaust, getAttackKarma, getDistance, getEnchantOptions, getGoal, getHealth, getImbueOptions, getLuck, getMoveCost, getMovement, getOtherSide, getRound, getRow, getTargets, getTerritory,
     getThreats, getTints, getTurnDamage, getYield, isDominating, isHollow, resolveAttack, rest, tireFromMoving,
 } from './rules';
 
@@ -16,12 +16,16 @@ const SUMMON = 36; // how much it wants a summon
 const SACRIFICE = 0.6; // how much of that it feels when the blood and soul come from its own cards
 const KARMA_RESERVE = 35; // never sunders or sacrifices below this
 const MIN_GAIN = 0.75; // anything that helps less than this isn't worth doing
+const MIN_FREE_GAIN = 0.2; // same, for moves that cost nothing
 
 const PATIENCE = 2; // calm turns before it starts getting bold
 const FULL_BOLDNESS = 7; // calm turns until it stops caring and just comes for you
 
-const BLESSING_VALUE = { recovery: 3, recovery2: 6, preservation: 9, ward: 4, retribution: 5, zeal: 5, devotion: 3, veil: 4, judgement: 5, clarity: 5, communion: 4, hollow: 0, sanctity: 5 };
-const PACT_PRICE = { guilt: 0, ego: 0.5, fear: 0, excess: 2.5 }; // what they give is already in the stats
+const BLESSING_VALUE = {
+    recovery: 3, recovery2: 6, preservation: 9, ward: 4, retribution: 5, zeal: 5, devotion: 3, veil: 4, judgement: 5, clarity: 5, communion: 4,
+    innocence: 2, harvest: 5, haste: 4, authority: 5, rapture: 9, hive: 10, absolution: 9, restoration: 11, hollow: 0, sanctity: 5,
+};
+const PACT_VALUE = { guilt: 0, ego: -0.5, fear: 0, excess: -2.5, insomnia: 4, murder: 4, ruin: 2 }; // on top of the stats they give
 
 // it doesn't know who will answer, so it plans the landing with something average
 const SUMMON_GUESS = { attack: 6, defense: 6, soul: 4, blood: 4, range: 2 };
@@ -34,7 +38,7 @@ const getCards = (board, side) => Object.values(board).filter((card) => card.sid
 const getValue = (card) => {
     const { attack, range } = card.stats;
     return 2 + getHealth(card) + attack * (0.9 + 0.3 * range) + sum(card.traits.map((name) => BLESSING_VALUE[name]))
-        - sum(card.afflictions.map((name) => PACT_PRICE[name] ?? 0));
+        + sum(card.afflictions.map((name) => PACT_VALUE[name] ?? 0));
 };
 
 /** picks the best card out of a few, for draws, imbues and enchants */
@@ -121,21 +125,19 @@ const getOptions = ({ board, hand, turn, resources, calmTurns = 0, streaks = { b
         for (let card of mine) {
             for (let to of getTargets(card, board)) {
                 const { board: next, isKill } = resolveAttack(board, card.index, to);
-                const lost = ATTACK_KARMA + (isKill ? KILL_KARMA : 0);
+                const lost = getAttackKarma(card, isKill);
                 options.push({ type: "attack", card, to, gain: getGain(next) - violence - getKarmaPrice(lost) });
             }
         }
     }
 
-    if (canAfford("move")) {
-        for (let card of mine) {
-            const advance = ADVANCE * card.stats.attack * (1 + 2 * boldness); // strong cards shouldn't sit in a corner
-            for (let to of getMovement(card, board)) {
-                const next = withCard(withoutCard(board, card), tireFromMoving({ ...card, index: to }));
-                // getting closer only counts for moves, otherwise killing the closest enemy would look bad
-                const closer = getStepsToGo(card, prey) - getStepsToGo({ ...card, index: to }, prey);
-                options.push({ type: "move", card, to, gain: getGain(next) + closer * advance });
-            }
+    for (let card of mine.filter((card) => points >= getMoveCost(card))) {
+        const advance = ADVANCE * card.stats.attack * (1 + 2 * boldness); // strong cards shouldn't sit in a corner
+        for (let to of getMovement(card, board)) {
+            const next = withCard(withoutCard(board, card), tireFromMoving({ ...card, index: to }));
+            // getting closer only counts for moves, otherwise killing the closest enemy would look bad
+            const closer = getStepsToGo(card, prey) - getStepsToGo({ ...card, index: to }, prey);
+            options.push({ type: "move", card, to, gain: getGain(next) + closer * advance });
         }
     }
 
@@ -204,8 +206,8 @@ export const getEnemyAction = (state) => {
     let best = null;
     for (let option of getOptions(state)) {
         // half point actions only need half the gain
-        const cost = option.type === "move" ? POINT_COST.move : 1;
-        const needed = (MIN_GAIN + (option.type === "attack" ? 0 : pointValue)) * cost;
+        const cost = option.type === "move" ? getMoveCost(option.card) : 1;
+        const needed = Math.max((MIN_GAIN + (option.type === "attack" ? 0 : pointValue)) * cost, MIN_FREE_GAIN);
         if (option.gain < needed) continue;
         if (!best || option.gain > best.gain) best = option;
     }

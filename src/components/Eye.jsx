@@ -6,9 +6,9 @@ const createEffectList = (names, effects) => {
     const list = document.createElement('div');
     list.className = 'effect-list';
     for (let name of names) {
-        const { symbol, name: title, description } = effects[name];
+        const { symbol, name: title, description, isRite } = effects[name];
         const row = document.createElement('div');
-        row.className = 'effect-row';
+        row.className = `effect-row ${isRite ? 'rite' : ''}`;
         for (let [className, text] of [["effect-symbol", symbol], ["effect-name", title], ["effect-description", description]]) {
             const part = document.createElement('div');
             part.className = className;
