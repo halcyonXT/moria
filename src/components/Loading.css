@@ -1,0 +1,42 @@
+.loading {
+    position: fixed;
+    inset: 0;
+    z-index: 1000000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: black;
+    color: white;
+}
+
+.loading canvas {
+    width: calc(363 * var(--ru));
+    height: calc(183 * var(--ru));
+}
+
+.loading-title {
+    margin-top: calc(24 * var(--ru));
+    padding-left: 0.45em; /* the last letter has spacing after it too */
+    font-size: calc(52 * var(--ru));
+    letter-spacing: 0.45em;
+}
+
+.loading-progress {
+    margin-top: calc(14 * var(--ru));
+    color: #777;
+    font-size: calc(16 * var(--ru));
+}
+
+/* the game is already there, so you can click through it while it fades */
+.loading.done {
+    pointer-events: none;
+    animation: loading-end 600ms ease-in both;
+}
+
+@keyframes loading-end {
+    to {
+        opacity: 0;
+        transform: scale(1.15);
+    }
+}

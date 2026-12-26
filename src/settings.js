@@ -1,8 +1,9 @@
 import { useSyncExternalStore } from 'react'
 
-// one object per options panel, volumes go from 0 to 100
+// one object per options panel, volumes go from 0 to 100, enemyDelay is ms between its actions
 const DEFAULTS = {
     sound: { master: 100, music: 80, effects: 100 },
+    game: { enemyDelay: 1000 },
 };
 const SAVE_KEY = "moria-settings";
 

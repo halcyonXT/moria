@@ -211,7 +211,7 @@
 }
 
 .offer-symbol.pact {
-    color: rgb(150, 220, 70);
+    color: rgb(160, 160, 160);
 }
 
 .offer-effect {
@@ -360,7 +360,7 @@
 
 .spiel-under {
     --gp: calc(11 * var(--au));
-    margin: auto 0 calc(8 * var(--au)) 0; /* sits right above the points and the hand */
+    margin: 0 0 calc(2 * var(--au)) 0; /* sits right above the points and the hand */
     width: 100%;
     height: max-content;
     display: flex;

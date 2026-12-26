@@ -131,15 +131,15 @@
     color: rgb(190, 0, 0);
 }
 
+/* it fades out before it reaches the border, so you never see the edges of its black parts */
 .tile.target {
-    background-color: rgb(62, 6, 6);
+    background: radial-gradient(circle, rgb(120, 10, 10), rgb(62, 6, 6) 35%, black 68%) no-repeat black;
 }
 
 .tile.selected {
     z-index: 999999999999 !important;
     transform: scale(1.1);
-    animation: shiver 2000ms linear 0s infinite normal;
-    border-image-source: url('../assets/ui/tile/border-selected.png') !important;
+    animation: shiver 2000ms linear 0s infinite normal, bordert 2s linear 0s infinite normal; /* the second one is every tile's border */
 }
 
 /* .tile.selected > .card-wrapper > .card-mid {
@@ -947,7 +947,7 @@
 
 /* rot climbs up the card and something stands behind it. None of it touches the enchanted overlays, so they mix */
 .tile.pact {
-    --rot: 120, 210, 40;
+    --rot: 125, 75, 185;
     isolation: isolate;
 }
 
@@ -981,13 +981,13 @@
     }
 }
 
+/* above the rot, otherwise that would color it too */
 .card-ghost {
-    position: absolute;
-    height: calc(100% - 2 * var(--au));
-    aspect-ratio: 1 / 1;
-    object-fit: contain;
-    mix-blend-mode: screen;
-    filter: grayscale(1) sepia(1) saturate(6) hue-rotate(45deg) brightness(0.9);
+    z-index: 11;
+}
+
+.card-ghost .card-top-inner {
+    filter: grayscale(1) brightness(0.65);
     animation: pact-haunt 5s ease-in-out infinite;
 }
 

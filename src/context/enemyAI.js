@@ -21,7 +21,7 @@ const PATIENCE = 2; // calm turns before it starts getting bold
 const FULL_BOLDNESS = 7; // calm turns until it stops caring and just comes for you
 
 const BLESSING_VALUE = { recovery: 3, recovery2: 6, preservation: 9, ward: 4, retribution: 5, zeal: 5, devotion: 3, veil: 4, judgement: 5, clarity: 5, communion: 4, hollow: 0, sanctity: 5 };
-const PACT_PRICE = { guilt: 2.5, ego: 4, fear: 4, excess: 4 }; // what they give is already in the stats
+const PACT_PRICE = { guilt: 0, ego: 0.5, fear: 0, excess: 2.5 }; // what they give is already in the stats
 
 // it doesn't know who will answer, so it plans the landing with something average
 const SUMMON_GUESS = { attack: 6, defense: 6, soul: 4, blood: 4, range: 2 };

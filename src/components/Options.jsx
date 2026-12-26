@@ -2,12 +2,13 @@ import React from 'react'
 import './Options.css'
 import { changeSetting, useSettings } from '../settings'
 
-function Slider({ name, value, onChange }) {
+/** format turns the value into what it says next to the slider */
+function Slider({ name, value, onChange, min = 0, max = 100, step = 5, format = (n) => n }) {
     return (
         <label className="option">
             <span className="option-name">{name}</span>
-            <input type="range" min="0" max="100" step="5" value={value} style={{"--fill": `${value}%`}} onChange={(e) => onChange(Number(e.target.value))} />
-            <span className="option-value">{value}</span>
+            <input type="range" min={min} max={max} step={step} value={value} style={{"--fill": `${(value - min) / (max - min) * 100}%`}} onChange={(e) => onChange(Number(e.target.value))} />
+            <span className="option-value">{format(value)}</span>
         </label>
     )
 }
@@ -25,9 +26,21 @@ function SoundPanel() {
     )
 }
 
+function GamePanel() {
+    const { game } = useSettings();
+
+    return (
+        <Slider name="Enemy delay" value={game.enemyDelay} min={200} max={2000} step={100}
+            format={(ms) => `${(ms / 1000).toFixed(1)}s`}
+            onChange={(ms) => changeSetting("game", "enemyDelay", ms)}
+        />
+    )
+}
+
 // to add a panel: write its component, add it here, and add its defaults in settings.js
 const PANELS = [
     { key: "sound", name: "Sound", Panel: SoundPanel },
+    { key: "game", name: "Game", Panel: GamePanel },
 ];
 
 function Options() {

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import SUNDER from '../assets/audio/sunder.mp3';
 import SACRIFICE from '../assets/audio/sacrifice.mp3';
 import Animations from './Animations';
-import { getVolume } from '../settings';
+import { getSettings, getVolume } from '../settings';
 import { chooseCard, getEnemyAction } from './enemyAI';
 import { useVanishCheck } from './useVanishCheck';
 import {
@@ -10,6 +10,7 @@ import {
     KARMA_MAX, KARMA_START, KARMA_COST, ATTACK_KARMA, KILL_KARMA, DOMINION_TURNS,
     clamp, createCard, getOtherSide, getMovement, getTargets, getControl, getTerritory, getTints, getTroopCount, getMarks,
     resolveAttack, regenerate, exhaust, tireFromMoving, rollSummon, canFitSummon, rollHollow, getImbueOptions, getEnchantOptions,
+    getImbueRange, getEnchantOdds,
     getLuck, getDrawOdds, rollCards, keepCards, getDoomed, getTithe,
     canHoldPower, getForecast, getGoal, getRound, getShare, getStreak, isDominating, getWinner,
 } from './rules';
@@ -20,7 +21,6 @@ const GameContext = createContext(null);
 
 const PLAYER = "blue";
 const ENEMY = "red";
-const ENEMY_DELAY = 700; // ms between enemy actions
 
 const REVEAL_DELAY = 1100; // ms to see what you picked and what fate did, before it's yours
 
@@ -486,12 +486,15 @@ export function GameProvider({ children }) {
             if (type === "enchant") enchant(card);
             if (type === "sunder") sunder(card);
             if (type === "sacrifice") sacrifice(card);
-        }, ENEMY_DELAY);
+        }, getSettings().game.enemyDelay);
 
         return () => clearInterval(timer);
     }, [turn, board, hands, resources, forecast, calmTurns, streaks, winner]);
 
+    const luck = getLuck(board, PLAYER, resources[PLAYER].karma);
+
     const value = {
+        dev: { setBoard, setHands, setResources, setTurn, forgetPast, allowVanishing }, // only for src/dev, delete them together
         boardSize,
         board,
         boardAvailable,
@@ -519,7 +522,10 @@ export function GameProvider({ children }) {
         select,
         offer,
         pick,
-        drawOdds: getDrawOdds(getLuck(board, PLAYER, resources[PLAYER].karma)),
+        // what your buttons would give you right now
+        drawOdds: getDrawOdds(luck),
+        enchantOdds: getEnchantOdds(resources[PLAYER].soul, luck),
+        imbueRange: getImbueRange(resources[PLAYER].blood, luck, selected.imbues),
         canSummon: (type) => canPlay && canSummon(type),
         canImbue: canPlay && canUpgrade("imbue", "blood", selected),
         canUndo: canPlay && past.length > 0,

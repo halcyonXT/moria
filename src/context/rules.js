@@ -72,13 +72,13 @@ const BLESSING_POWER = 0.08; // anything weaker only gives soul
 
 // deals with the Hollows: they count as curses, a card can only have one. gains are permanent, the price is in the rules
 const PACTS = {
-    guilt: { attack: 3 },
-    ego: { attack: 2, defense: 3 },
-    fear: { range: 1 },
-    excess: { defense: 6 },
+    guilt: { attack: 2 },
+    ego: { attack: 1, defense: 2 },
+    fear: { range: 1, attack: 1 },
+    excess: { defense: 8 },
 };
 const PACT_CHANCE = { calm: 0.2, cursed: 0.6 }; // that one of the choices is a pact, at full karma and at none
-const EGO_KARMA = 2; // what it costs its side every turn
+const EGO_KARMA = 3; // what it costs its side every turn
 const FEAR_DAMAGE = 2;
 
 // blessings and pacts that don't make sense on the same card
@@ -86,8 +86,6 @@ const CONFLICTS = {
     recovery: ["recovery2", "guilt"],
     recovery2: ["guilt"],
     guilt: ["recovery", "recovery2"],
-    zeal: ["excess"],
-    excess: ["zeal"],
 };
 
 // the first one is just a better version of the second one
@@ -262,10 +260,10 @@ const getPlacementTiles = (card, board) => {
 export const getMovement = (card, board) => {
     if (isExhausted(card) || card.afflictions.includes("winded")) return [];
     if (!card.index) return getPlacementTiles(card, board);
-    if (card.afflictions.includes("excess")) return [];
 
+    const isSlow = card.afflictions.includes("excess");
     const tiles = [];
-    walkRange(card, (tile) => {
+    walkRange(isSlow ? { ...card, stats: { ...card.stats, range: 1 } } : card, (tile) => {
         if (board[tile]) return ignoresCollision(card);
         tiles.push(tile);
     });
@@ -608,10 +606,16 @@ const raiseStat = (stats, stat, amount) => {
     return outp;
 };
 
-/** different ways to turn blood into permanent stats, always at least 1. Every imbue on the same card gives half of the last one */
+/** how many stat points an imbue gives, every imbue on the same card gives half of the last one */
+const getImbuePoints = (blood, rate, imbues) => Math.max(1, Math.round((blood * rate) / 2 ** imbues));
+
+/** the least and the most points an imbue could give */
+export const getImbueRange = (blood, luck, imbues = 0) => [0, 1].map((roll) => getImbuePoints(blood, getYield(luck, roll), imbues));
+
+/** different ways to turn blood into permanent stats, always at least 1. */
 export const getImbueOptions = (card, blood, luck, rate = getYield(luck)) => {
     const imbues = card.imbues ?? 0;
-    const points = Math.max(1, Math.round((blood * rate) / 2 ** imbues));
+    const points = getImbuePoints(blood, rate, imbues);
 
     let options = [];
     // the extra tries are because two of them can come out the same
@@ -631,16 +635,47 @@ export const getImbueOptions = (card, blood, luck, rate = getYield(luck)) => {
 const canReceive = (card, name) => {
     const names = [...card.traits, ...card.afflictions];
     if (names.includes(name) || CONFLICTS[name]?.some((other) => names.includes(other))) return false;
-    return name !== "clarity" || card.stats.range > 1; // up close there's nothing to lose
+    // with 1 range there's no damage to lose with distance, and no movement to give up
+    return !["clarity", "excess"].includes(name) || card.stats.range > 1;
+};
+
+const getEnchantPower = (soul, rate) => (soul / RESOURCE_MAX) * rate;
+
+/** the permanent soul every enchant gives */
+const getSoulBonus = (soul, rate) => Math.max(1, Math.round((soul * rate) / 2));
+
+const getTierChance = (tier, power) => {
+    const { from, growth, max } = BLESSING_ODDS[tier];
+    return clamp((power - from) * growth, 0, max);
 };
 
 const rollBlessingTier = (power) => {
     let roll = Math.random();
-    for (let [tier, { from, growth, max }] of Object.entries(BLESSING_ODDS)) {
-        roll -= clamp((power - from) * growth, 0, max);
+    for (let tier in BLESSING_ODDS) {
+        roll -= getTierChance(tier, power);
         if (roll < 0) return tier;
     }
     return "minor";
+};
+
+/** the lower your karma, the more often a Hollow offers a deal */
+const getPactChance = (luck) => PACT_CHANCE.cursed + (PACT_CHANCE.calm - PACT_CHANCE.cursed) * (luck / KARMA_MAX);
+
+/** what to expect from an enchant. The tiers are for every choice and add up to 1 with nothing, pact is for one of the choices */
+export const getEnchantOdds = (soul, luck) => {
+    const SAMPLES = 50; // the yield is random, so this is the average over all of them
+    let outp = { nothing: 0, minor: 0, major: 0, grand: 0 };
+    for (let i = 0; i < SAMPLES; i++) {
+        const power = getEnchantPower(soul, getYield(luck, (i + 0.5) / SAMPLES));
+        const isWeak = power < BLESSING_POWER;
+        const grand = isWeak ? 0 : getTierChance("grand", power);
+        const major = isWeak ? 0 : getTierChance("major", power);
+        outp.nothing += (isWeak ? 1 : 0) / SAMPLES;
+        outp.grand += grand / SAMPLES;
+        outp.major += major / SAMPLES;
+        outp.minor += (isWeak ? 0 : 1 - grand - major) / SAMPLES;
+    }
+    return { ...outp, pact: getPactChance(luck), soul: [0, 1].map((roll) => getSoulBonus(soul, getYield(luck, roll))) };
 };
 
 const rollBlessings = (card, power) => {
@@ -657,11 +692,9 @@ const rollBlessings = (card, power) => {
     return outp;
 };
 
-/** the lower your karma, the more often a Hollow offers a deal */
 const rollPact = (card, luck) => {
-    const chance = PACT_CHANCE.cursed + (PACT_CHANCE.calm - PACT_CHANCE.cursed) * (luck / KARMA_MAX);
     const hasPact = Object.keys(PACTS).some((name) => card.afflictions.includes(name));
-    if (hasPact || Math.random() >= chance) return null;
+    if (hasPact || Math.random() >= getPactChance(luck)) return null;
     return pickRandom(Object.keys(PACTS).filter((name) => canReceive(card, name)));
 };
 
@@ -678,8 +711,8 @@ const signPact = (card, pact) => {
 
 /** blessings the card doesn't have yet, and sometimes a pact. All of them refill lost soul and add a bit of permanent soul */
 export const getEnchantOptions = (card, soul, luck, rate = getYield(luck)) => {
-    const power = (soul / RESOURCE_MAX) * rate;
-    const bonus = Math.max(1, Math.round((soul * rate) / 2));
+    const power = getEnchantPower(soul, rate);
+    const bonus = getSoulBonus(soul, rate);
     let stats = raiseStat(card.stats, "soul", bonus);
     stats = { ...stats, soul: Math.min(stats.soul + soul, stats.maxSoul) };
     const filled = { ...card, stats };

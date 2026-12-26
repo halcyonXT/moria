@@ -4,7 +4,7 @@ import Tile from './Tile.jsx';
 import { useGame } from '../context/GameContext.jsx'
 import { createTooltip, destroyTooltip } from '../tooltip'
 import Points from './Points'
-import { CARDS_SHOWN } from '../context/rules'
+import { CARDS_SHOWN, CHOICES } from '../context/rules'
 import Forecast from './Forecast'
 import Offer from './Offer'
 import bloodbar0 from "../assets/ui/bars/blood/0.png"
@@ -108,6 +108,35 @@ const getDrawTooltip = ({ common, uncommon, rare }) => (
     + `That's for each card. Better karma, better odds.`
 );
 
+/** [2, 5] becomes "2 to 5" */
+const range = ([min, max]) => min === max ? `${min}` : `${min} to ${max}`;
+
+const getImbueTooltip = ({ blood, imbueRange, selected }) => {
+    if (!blood) return "Turns your blood into permanent stats. You don't have any blood right now.";
+    return `Spends all your blood (${blood}). You pick one of ${CHOICES} ways to split the points.\n\n`
+        + `Stat points ${range(imbueRange)}\n\n`
+        + (selected.imbues ? "This card was already imbued, so it gets less." : "More blood and better karma, more points.");
+};
+
+const getEnchantTooltip = ({ soul, enchantOdds }) => {
+    if (!soul) return "Turns your soul into a blessing. You don't have any soul right now.";
+    const { nothing, minor, major, grand, pact, soul: bonus } = enchantOdds;
+    return `Spends all your soul (${soul}). You pick one of up to ${CHOICES}.\n\n`
+        + `Permanent soul +${range(bonus)}\n`
+        + (nothing > 0 ? `No blessing ${percent(nothing)}\n` : "")
+        + `Minor ${percent(minor)}\nMajor ${percent(major)}\nGrand ${percent(grand)}\n\n`
+        + `Chance that a pact is offered ${percent(pact)}\n\n`
+        + "More soul and better karma, better blessings. Worse karma, more pacts.";
+};
+
+const getSummonTooltip = (type) => `Needs a full bar of ${type}. The better your karma, the stronger the one who answers.`;
+
+/** shows a tooltip while the mouse is over it */
+const withTooltip = (text) => ({
+    onMouseMove: (e) => createTooltip(e.clientX, e.clientY, text),
+    onMouseLeave: destroyTooltip,
+});
+
 function Spiel(props) {
     const game = useGame();
 
@@ -139,16 +168,15 @@ function Spiel(props) {
                     <div className="innertext innertext-blood">{game.blood == 10 ? "ENGORGED" : ""}</div>
                 </div>
                 <button className="spiel-actions top-actions undo-action" style={{opacity: game.canUndo ? 1 : 0.5}} onClick={game.undo}>Undo</button>
-                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canImbue ? 1 : 0.5}} onClick={game.imbue}>Imbue</button>
-                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canEnchant ? 1 : 0.5}} onClick={game.enchant}>Enchant</button>
-                <button className={`spiel-actions top-actions slim-actions ${game.selected.summons === "blood" ? 'summoning' : ''}`} style={{opacity: game.canSummon("blood") ? 1 : 0.5}} onClick={() => game.summon("blood")}>Summon Blood</button>
-                <button className={`spiel-actions top-actions slim-actions ${game.selected.summons === "soul" ? 'summoning' : ''}`} style={{opacity: game.canSummon("soul") ? 1 : 0.5}} onClick={() => game.summon("soul")}>Summon Soul</button>
+                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canImbue ? 1 : 0.5}} onClick={game.imbue} {...withTooltip(getImbueTooltip(game))}>Imbue</button>
+                <button className="spiel-actions top-actions slim-actions" style={{opacity: game.canEnchant ? 1 : 0.5}} onClick={game.enchant} {...withTooltip(getEnchantTooltip(game))}>Enchant</button>
+                <button className={`spiel-actions top-actions slim-actions ${game.selected.summons === "blood" ? 'summoning' : ''}`} style={{opacity: game.canSummon("blood") ? 1 : 0.5}} onClick={() => game.summon("blood")} {...withTooltip(getSummonTooltip("blood"))}>Summon Blood</button>
+                <button className={`spiel-actions top-actions slim-actions ${game.selected.summons === "soul" ? 'summoning' : ''}`} style={{opacity: game.canSummon("soul") ? 1 : 0.5}} onClick={() => game.summon("soul")} {...withTooltip(getSummonTooltip("soul"))}>Summon Soul</button>
                 <button className="spiel-actions action-sunder" onClick={game.sunder}>Sunder</button>
                 <button className="spiel-actions action-sacrifice" onClick={game.sacrifice}>Sacrifice</button>
                 <button className="spiel-actions top-actions" style={{opacity: game.turn.points < 1 || game.offer ? 0.5 : 1}}
                     onClick={drawCardHandler}
-                    onMouseMove={(e) => createTooltip(e.clientX, e.clientY, getDrawTooltip(game.drawOdds))}
-                    onMouseLeave={destroyTooltip}
+                    {...withTooltip(getDrawTooltip(game.drawOdds))}
                 >Draw</button>
                 <button className={`spiel-actions top-actions ${game.turn.side === "blue" && game.turn.points === 0 ? 'out-of-points' : ''}`} onClick={game.endTurn}>End Turn</button>
             </div>

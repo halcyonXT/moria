@@ -102,25 +102,25 @@ const AFFLICTIONS = {
     // pacts, a card can only have one
     "guilt": {
         name: "Pact of Guilt",
-        description: "Has 3 more attack, but never recovers on its own",
+        description: "Has 2 more attack, but never recovers on its own",
         symbol: "‡",
         isPact: true
     },
     "ego": {
         name: "Pact of Ego",
-        description: "Has 2 more attack and 3 more shield, but costs its side 2 karma every turn",
+        description: "Has 1 more attack and 2 more shield, but costs its side 3 karma every turn",
         symbol: "♛",
         isPact: true
     },
     "fear": {
         name: "Pact of Fear",
-        description: "Has 1 more range, but takes 2 more damage from every hit",
+        description: "Has 1 more range and attack, but takes 2 more damage from every hit",
         symbol: "◉",
         isPact: true
     },
     "excess": {
         name: "Pact of Excess",
-        description: "Has 6 more shield, but can never move again",
+        description: "Has 8 more shield, but can only move 1 tile at a time",
         symbol: "▣",
         isPact: true
     }

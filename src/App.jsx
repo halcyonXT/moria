@@ -4,7 +4,9 @@ import Board from './components/Board.jsx'
 import Spiel from './components/Spiel.jsx'
 import Options from './components/Options.jsx'
 import Ending from './components/Ending.jsx'
+import Loading from './components/Loading.jsx'
 import { useGame } from './context/GameContext.jsx'
+import DevConsole from './dev/DevConsole.jsx'
 import { startDrone, stopDrone, setDroneDarkness } from './drone'
 import { preloadAssets } from "./preloadAssets";
 
@@ -110,6 +112,7 @@ function App(props) {
     const game = useGame();
     const [ready, setReady] = React.useState(false)
     const [progress, setProgress] = React.useState(0)
+    const [isLoading, setIsLoading] = React.useState(true) // stays a bit longer than ready, to fade out over the game
     const [hasSound, setHasSound] = React.useState(false)
 
 
@@ -139,13 +142,15 @@ function App(props) {
         setDroneDarkness(Math.min(karmaLost + enemyControl * 0.4, 1)); // low karma alone is enough to go all the way down
     }, [game.karma, game.territory, hasSound]);
 
-    if (!ready) {
-        return <div className="loading-screen" style={{color: "white"}}>Loading... {Math.round(progress * 100)}%</div>
-    }
+    const loading = isLoading && <Loading key="loading" progress={ready ? 1 : progress} onEnd={() => setIsLoading(false)} />;
+
+    if (!ready) return <>{loading}</>
 
 
     return (
         <>
+            {loading}
+            {import.meta.env.DEV && <DevConsole />}
             {/* PARENT  DIV IS CALLED .main */}
             {Filter}
             {
@@ -162,7 +167,6 @@ function App(props) {
                 <div className='sidebar'>
                     <Spiel />
                 </div>
-                <div className="divider"></div>
                 <div className="center">
                     <Board />
                 </div>

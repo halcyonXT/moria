@@ -52,7 +52,7 @@ body, html {
   outline: 1px solid rgb(33, 33, 33);
   aspect-ratio: 16 / 9 !important;
   display: flex;
-  justify-content:space-evenly;
+  justify-content: space-between;
   box-sizing: border-box; /* padding/border can't add size */
   flex: none;             /* can't be squished if the parent becomes flex */
   overflow: hidden;       /* content can't spill out */
@@ -119,6 +119,9 @@ body, html {
   /* width used to be 70% */
   width: max-content;
   height: 100%;
+  box-sizing: border-box;
+  margin-right: 5%;
+  padding: calc(14 * var(--au)) calc(8 * var(--au)) calc(8 * var(--au)) calc(14 * var(--au)); /* every tile has a gap on its right and bottom, so those need less */
   background: black;
   display: flex;
   align-items: center;
@@ -130,19 +133,6 @@ body, html {
   position: relative;
 }
 
-.divider {
-  background-size: contain;
-  top: 0;
-  left: calc(20 * var(--au));
-  height: 100%;
-  width: calc(50 * var(--au));
-  pointer-events: none;
-  opacity: 0.1;
-  background-image: url("./assets/ui/divider.png");
-  background-position: center;
-  background-repeat: no-repeat;
-}
-
 .sidebar {
   width: 20%;
   height: 100%;
@@ -150,5 +140,5 @@ body, html {
   display: flex;
   align-items: center;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: flex;
 }

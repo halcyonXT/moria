@@ -121,8 +121,8 @@ function Tile(props) {
                             <img className='tile-inner' src={bg1} style={{position: 'absolute', pointerEvents: 'none', zIndex: '9', mixBlendMode: 'lighten', filter: 'brightness(2)'}}/>
                         }
                         <div className='card-wrapper'>
+                            {hasPact && <div className="card-top card-ghost"><img src={CARDS[body.key].image} className="card-top-inner" /></div>}
                             <div className="card-top">
-                                {hasPact && <img src={CARDS[body.key].image} className="card-ghost" />}
                                 <img src={CARDS[body.key].image} className="card-top-inner" />
                             </div>
                             <div className={`card-mid ${CARDS[body.key].name.length > 14 ? 'long-name' : ''}`} style={props.isInSpiel ? {fontSize: "calc(7.35 * var(--au))"} : {}}>

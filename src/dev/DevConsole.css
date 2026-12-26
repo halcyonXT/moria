@@ -1,0 +1,76 @@
+.dev {
+    position: fixed;
+    z-index: 500000;
+    background: rgb(12, 12, 12);
+    color: #CCC;
+}
+
+.dev, .dev * {
+    font-family: monospace;
+    font-size: 12px;
+}
+
+.dev-open {
+    left: 4px;
+    bottom: 4px;
+    border: 0;
+    color: #666;
+    cursor: pointer;
+}
+
+.dev-console {
+    width: 400px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    border: 1px solid #555;
+}
+
+.dev-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 8px;
+    border-bottom: 1px solid #2A2A2A;
+}
+
+.dev-title {
+    justify-content: space-between;
+    background: #222;
+    cursor: move;
+}
+
+.dev-console button, .dev-console select, .dev-console input {
+    padding: 2px 6px;
+    background: black;
+    border: 1px solid #555;
+    color: #CCC;
+}
+
+.dev-console button {
+    cursor: pointer;
+}
+
+.dev-console button:hover {
+    border-color: white;
+}
+
+.dev-console button.on {
+    background: #CCC;
+    color: black;
+}
+
+.dev-console button:disabled {
+    opacity: 0.4;
+}
+
+.dev-field {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.dev-field input {
+    width: 52px;
+    box-sizing: border-box;
+}

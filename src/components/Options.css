@@ -20,7 +20,7 @@
 .options-overlay {
     position: absolute;
     inset: 0;
-    z-index: 999999999; /* the bars in the sidebar are really high too */
+    z-index: 2147483647; /* the highest there is, the selected card and the bars in the sidebar are really high too */
     display: flex;
     align-items: center;
     justify-content: center;
@@ -85,7 +85,8 @@
 }
 
 .option-name {
-    width: 24%;
+    width: 30%;
+    white-space: nowrap;
 }
 
 .option-value {
