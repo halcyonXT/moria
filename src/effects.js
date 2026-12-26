@@ -31,6 +31,11 @@ const TRAITS = {
         description: "Can still attack after moving",
         symbol: "»"
     },
+    "hollow": {
+        name: "Hollow",
+        description: "Moves and attacks right through other cards",
+        symbol: "◌"
+    },
     // ...
 };
 const AFFLICTIONS = {
@@ -53,6 +58,11 @@ const AFFLICTIONS = {
         name: "Overblooded",
         description: "Already imbued, every new imbue gives half of the last one",
         symbol: "❖"
+    },
+    "hollow": {
+        name: "Hollow",
+        description: "There's nothing inside to work with, it can't be imbued or enchanted",
+        symbol: "◌"
     }
     // ...
 };

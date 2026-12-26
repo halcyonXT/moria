@@ -23,7 +23,7 @@ const TERRITORY_KARMA = 3; // the most you can gain or lose from territory
 const TERRITORY_LEAD = 100; // how many points ahead you need to be to get all of it
 
 // hold this much of all the territory points for this many of your turns in a row and you win
-export const DOMINION_SHARE = 0.6;
+export const DOMINION_SHARE = { start: 0.75, end: 0.6, rounds: 20 }; // easier every round, so a rush doesn't win but a long match still ends
 export const DOMINION_TURNS = 4;
 const DOMINION_POINTS = 60; // so one card on an empty board doesn't count
 const GRACE_TURNS = 4; // each side gets this many turns to set up before anyone can win
@@ -45,7 +45,7 @@ const HOLLOW_VISITS = [
     { karma: 80, keys: ["owl", "excess"] },
     { karma: 100, keys: ["peace"] },
 ];
-const HOLLOW_CHANCE = { calm: 0.05, cursed: 0.2 }; // at full karma and at none
+const HOLLOW_CHANCE = { calm: 0.03, cursed: 0.14 }; // at full karma and at none
 
 // every blessing in a group is equally likely, power is how good the enchant has to be for the group
 const BLESSINGS = [
@@ -64,7 +64,7 @@ const DAMAGE_ORDER = ["defense", "blood", "soul"];
 const TURN_AFFLICTIONS = ["wounded", "exhausted", "winded"]; // these clear when the card's side ends its turn
 
 // purple tiles give both sides the same, so they cancel out
-const TERRITORY_POINTS = { control: 3, range: 2, contested: 1 };
+const TERRITORY_POINTS = { control: 3, range: 1, contested: 0.5 };
 
 const DIRECTIONS = [
     [-1, -1], [-1, 0], [-1, 1],
@@ -79,6 +79,12 @@ export const clamp = (n, min, max) => Math.min(Math.max(n, min), max);
 export const getOtherSide = (side) => side === "blue" ? "red" : "blue";
 
 export const isHollow = (card) => HOLLOWS.includes(card.key);
+
+/** the Hollow blessing, goes through other cards as if they weren't there */
+const ignoresCollision = (card) => card.traits.includes("hollow");
+
+/** the Hollow curse, can't be imbued or enchanted */
+export const canHoldPower = (card) => !card.afflictions.includes("hollow");
 
 export const isExhausted = (card) => card.afflictions.includes("exhausted");
 
@@ -108,8 +114,8 @@ export const createCard = (side, key = getRandomCard()) => {
         key,
         side,
         index: null, // null while in hand
-        traits: [], // blessings
-        afflictions: [],
+        traits: isHollow({ key }) ? ["hollow"] : [], // blessings
+        afflictions: isHollow({ key }) ? ["hollow"] : [], // curses
         stats: {
             ...base,
             maxBlood: base.blood,
@@ -162,7 +168,7 @@ export const getMovement = (card, board) => {
 
     const tiles = [];
     walkRange(card, (tile) => {
-        if (board[tile]) return isHollow(card); // only Hollows pass through cards
+        if (board[tile]) return ignoresCollision(card);
         tiles.push(tile);
     });
     return tiles;
@@ -177,7 +183,7 @@ export const getTargets = (card, board) => {
         const other = board[tile];
         if (!other) return;
         if (other.side !== card.side) tiles.push(tile);
-        return isHollow(card);
+        return ignoresCollision(card);
     });
     return tiles;
 };
@@ -204,7 +210,7 @@ export const getTints = (board) => {
     for (let card of Object.values(board)) {
         walkRange(card, (tile) => {
             range[card.side][tile] = true;
-            if (board[tile]) return isHollow(card); // only Hollows reach past the first card
+            if (board[tile]) return ignoresCollision(card);
         });
         for (let tile of getControl(card, board)) control[card.side][tile] = true;
     }
@@ -268,13 +274,22 @@ export const getShare = (territory, side) => {
     return total ? territory[side] / total : 0.5;
 };
 
-export const isDominating = (territory, side) => (
-    getShare(territory, side) >= DOMINION_SHARE && territory[side] >= DOMINION_POINTS
+export const isDominating = (territory, side, goal) => (
+    getShare(territory, side) >= goal && territory[side] >= DOMINION_POINTS
 );
+
+/** a round is one turn for each side */
+export const getRound = (turnNumber) => Math.ceil(turnNumber / 2);
+
+/** how much of the territory you need this round, from 0 to 1 */
+export const getGoal = (round) => {
+    const { start, end, rounds } = DOMINION_SHARE;
+    return start + (end - start) * clamp((round - 1) / (rounds - 1), 0, 1);
+};
 
 /** how many turns in a row a side has held the board, counting the one it's ending now */
 export const getStreak = ({ territory, side, streak, turnsPlayed }) => (
-    turnsPlayed > GRACE_TURNS && isDominating(territory, side) ? streak + 1 : 0
+    turnsPlayed > GRACE_TURNS && isDominating(territory, side, getGoal(turnsPlayed)) ? streak + 1 : 0
 );
 
 /** checked when a side ends its turn, returns { side, reason } or null */
@@ -475,11 +490,9 @@ const raiseStat = (stats, stat, amount) => {
 export const imbueCard = (card, blood, karma, rate = getYield(karma)) => {
     const imbues = card.imbues ?? 0;
     const points = Math.max(1, Math.round((blood * rate) / 2 ** imbues));
-    // Hollows can't hold blood
-    const pool = isHollow(card) ? IMBUE_STATS.filter((stat) => stat !== "blood") : IMBUE_STATS;
 
     let stats = card.stats;
-    for (let i = 0; i < points; i++) stats = raiseStat(stats, pickRandom(pool), 1);
+    for (let i = 0; i < points; i++) stats = raiseStat(stats, pickRandom(IMBUE_STATS), 1);
     return { ...afflict(card, "overblooded"), stats, imbues: imbues + 1 };
 };
 
@@ -498,8 +511,7 @@ export const enchantCard = (card, soul, karma, rate = getYield(karma)) => {
     }
 
     const bonus = Math.max(1, Math.round((soul * rate) / 2));
-    // Hollows can't hold soul
-    let stats = raiseStat(card.stats, isHollow(card) ? "defense" : "soul", bonus);
+    let stats = raiseStat(card.stats, "soul", bonus);
     stats = { ...stats, soul: Math.min(stats.soul + soul, stats.maxSoul) };
 
     return { ...card, traits, stats };

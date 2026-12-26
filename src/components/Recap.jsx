@@ -4,6 +4,10 @@ import { CARDS } from '../cards'
 
 const ENEMY = "red";
 
+// the gap after every tile as a part of the board, same as in Tile.jsx
+const GAP = 0.0095;
+const MARK = 0.485; // from the middle of a tile to the edge of its mark, this puts it in the gap between tiles
+
 const getName = (key) => CARDS[key]?.name ?? "";
 
 // what the log says for every type of action
@@ -54,10 +58,11 @@ export function Trail() {
     const { recent, boardSize, turn } = useGame();
     const isFaded = turn.side !== ENEMY && recent.some((event) => event.turn === turn.number && event.type !== "hollow");
 
-    // one tile is 1 unit wide, this gives its middle
+    // one tile with its gap is 1 unit wide. The gap is only on the right and the bottom, so the middle is a bit before the half
+    const middle = (1 - GAP * boardSize) / 2;
     const getCenter = (tile) => ({
-        x: (tile - 1) % boardSize + 0.495,
-        y: Math.floor((tile - 1) / boardSize) + 0.495,
+        x: (tile - 1) % boardSize + middle,
+        y: Math.floor((tile - 1) / boardSize) + middle,
     });
 
     // Hollows show for both sides, nobody chose those
@@ -72,12 +77,12 @@ export function Trail() {
                     // one step towards the target, so the arrow can stop at the edge of the card instead of covering it
                     const length = start ? Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y)) : 1;
                     const step = start ? { x: (end.x - start.x) / length, y: (end.y - start.y) / length } : null;
-                    const label = start ? { x: start.x + step.x * 0.3, y: start.y + step.y * 0.3 } : { x: end.x - 0.36, y: end.y - 0.36 };
-                    const tip = start ? { x: end.x - step.x * 0.47, y: end.y - step.y * 0.47 } : null;
+                    const label = start ? { x: start.x + step.x * 0.3, y: start.y + step.y * 0.3 } : { x: end.x - MARK, y: Math.max(end.y - MARK, 0.13) };
+                    const tip = start ? { x: end.x - step.x * MARK, y: end.y - step.y * MARK } : null;
 
                     return (
                         <g key={id} className={`trail-${type}`}>
-                            <rect className="trail-tile" x={end.x - 0.46} y={end.y - 0.46} width={0.92} height={0.92} />
+                            <rect className="trail-tile" x={end.x - MARK} y={end.y - MARK} width={MARK * 2} height={MARK * 2} />
                             {
                                 start && <>
                                     <line x1={label.x} y1={label.y} x2={tip.x} y2={tip.y} />

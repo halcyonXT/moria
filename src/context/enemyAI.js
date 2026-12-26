@@ -1,6 +1,6 @@
 import {
     ATTACK_KARMA, boardSize, clamp, HAND_MAX, KARMA_COST, KARMA_MAX, KILL_KARMA, LEFTOVER_KARMA, POINT_COST, RESOURCE_MAX, TROOPS_MAX,
-    canFitSummon, enchantCard, exhaust, getDistance, getHealth, getMovement, getOtherSide, getRow, getTargets, getTerritory,
+    canFitSummon, canHoldPower, enchantCard, exhaust, getDistance, getGoal, getHealth, getMovement, getOtherSide, getRound, getRow, getTargets, getTerritory,
     getThreats, getTints, getTurnDamage, getYield, imbueCard, isDominating, isHollow, resolveAttack, rest, tireFromMoving,
 } from './rules';
 
@@ -20,7 +20,7 @@ const MIN_GAIN = 0.75; // anything that helps less than this isn't worth doing
 const PATIENCE = 2; // calm turns before it starts getting bold
 const FULL_BOLDNESS = 7; // calm turns until it stops caring and just comes for you
 
-const BLESSING_VALUE = { recovery: 3, recovery2: 6, preservation: 9, ward: 4, retribution: 5, zeal: 5 };
+const BLESSING_VALUE = { recovery: 3, recovery2: 6, preservation: 9, ward: 4, retribution: 5, zeal: 5, hollow: 0 };
 
 // it doesn't know who will answer, so it plans the landing with something average
 const SUMMON_GUESS = { attack: 6, defense: 6, soul: 4, blood: 4, range: 2 };
@@ -54,7 +54,7 @@ const getStepsToGo = (card, theirs) => {
 };
 
 /** how good the board looks for a side, higher is better */
-const scoreBoard = (board, side, { boldness, streaks }) => {
+const scoreBoard = (board, side, { boldness, streaks, goal }) => {
     const caution = CAUTION * (1 - 0.85 * boldness);
     const mine = getCards(board, side);
     const theirs = getCards(board, getOtherSide(side));
@@ -64,8 +64,8 @@ const scoreBoard = (board, side, { boldness, streaks }) => {
     const enemy = getOtherSide(side);
 
     let score = (territory[side] - territory[enemy]) * TERRITORY;
-    if (isDominating(territory, side)) score += DOMINION * (1 + streaks[side]);
-    if (isDominating(territory, enemy)) score -= DOMINION * (1 + 2 * streaks[enemy]);
+    if (isDominating(territory, side, goal)) score += DOMINION * (1 + streaks[side]);
+    if (isDominating(territory, enemy, goal)) score -= DOMINION * (1 + 2 * streaks[enemy]);
     for (let card of mine) {
         score += getValue(card) - getDanger(card, threatsToMe[card.index]) * caution;
     }
@@ -95,7 +95,7 @@ const getOptions = ({ board, hand, turn, resources, calmTurns = 0, streaks = { b
     const troops = theirs.filter((card) => !isHollow(card));
     const prey = troops.length ? troops : theirs;
     const boldness = getBoldness(calmTurns);
-    const mood = { boldness, streaks };
+    const mood = { boldness, streaks, goal: getGoal(getRound(turn.number)) };
     const now = scoreBoard(board, side, mood);
     const canAfford = (action) => points >= POINT_COST[action];
     const getGain = (next) => scoreBoard(next, side, mood) - now;
@@ -159,7 +159,7 @@ const getOptions = ({ board, hand, turn, resources, calmTurns = 0, streaks = { b
         if (canAfford(upgradeAction) && amount > 0) {
             const upgrade = resource === "blood" ? imbueCard : enchantCard;
             const averageRate = getYield(resources.karma, 0.5);
-            for (let card of mine) {
+            for (let card of mine.filter(canHoldPower)) {
                 const next = withCard(board, upgrade(card, amount, resources.karma, averageRate));
                 options.push({ type: upgradeAction, card, gain: getGain(next) - getSavedValue(amount, resources.karma) });
             }

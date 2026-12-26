@@ -12,6 +12,7 @@ import { CARDS } from '../cards'
 import { useGame } from '../context/GameContext'
 import { AFFLICTIONS, TRAITS } from '../effects'
 import Eye from './Eye'
+import Bars from './Bars'
 
 const inners = {
     0: in1,
@@ -38,6 +39,7 @@ function Tile(props) {
     const [bg, setBg] = React.useState(inners[~~(Math.random() * (Object.keys(inners)).length)]);
     const [bg1, setBg1] = React.useState(overs[~~(Math.random() * 4)]);
     const body = props.card ?? ctx.board[props.index] ?? null;
+    const enchants = body?.traits.filter((name) => name !== "hollow").length; // Hollows are born with theirs
 
     React.useEffect(() => {
         if (props.isInSpiel) {
@@ -60,8 +62,8 @@ function Tile(props) {
                 ${ctx.boardAvailable[props.index] ? 'available' : ''}
                 ${ctx.boardTargets[props.index] ? 'target' : ''}
                 ${body?.side === 'red' ? 'enemy' : ''}
-                ${body?.traits.length === 1 ? 'holographic' : ''}
-                ${body?.traits.length > 1 ? 'polychrome' : ''}
+                ${enchants === 1 ? 'holographic' : ''}
+                ${enchants > 1 ? 'polychrome' : ''}
                 ${!body ? (ctx.tints[props.index] ?? '') : ''}
             `
             } 
@@ -98,19 +100,7 @@ function Tile(props) {
                                 <Eye type="blessings" names={body.traits} effects={TRAITS} />
                                 <Eye type="curses" names={body.afflictions} effects={AFFLICTIONS} />
                             </div>
-                            <div className="card-bars">
-                                {
-                                    ["soul", "blood", "defense", "attack"].map((stat) => (
-                                        <div key={stat} className={`bars ${stat}`}>
-                                            {
-                                                Array.from({ length: body.stats[stat] }, (_, i) => (
-                                                    <div key={i} className="bar" style={{height: `calc(100% / ${Math.max(body.stats[stat], CARDS[body.key][stat])})`}}></div>
-                                                ))
-                                            }
-                                        </div>
-                                    ))
-                                }
-                            </div>
+                            <Bars card={body} />
                             {/* <div className="card-essence">
                                 
                             </div>

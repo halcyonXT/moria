@@ -116,6 +116,58 @@
     font-size: calc(12 * var(--au));
 }
 
+/* ---------- turn points ---------- */
+
+.points {
+    --point: 255, 190, 60;
+    width: 97%;
+    height: calc(11 * var(--au));
+    margin-bottom: calc(8 * var(--au));
+    flex-shrink: 0;
+    display: flex;
+    gap: calc(5 * var(--au));
+}
+
+/* the enemy spends its own on its turn */
+.points-red {
+    --point: 230, 40, 40;
+}
+
+.point {
+    flex: 1;
+    box-sizing: border-box;
+    padding: calc(2 * var(--au));
+    border: calc(1 * var(--au)) solid rgb(var(--point), 0.35);
+    transition: border-color 200ms, box-shadow 200ms;
+}
+
+.point.filled {
+    border-color: rgb(var(--point));
+    box-shadow: 0 0 calc(6 * var(--au)) rgb(var(--point), 0.6);
+}
+
+.point-fill {
+    height: 100%;
+    background: rgb(var(--point));
+    transition: width 200ms ease-out;
+}
+
+/* nothing left to spend, so End Turn asks for attention */
+.out-of-points {
+    animation: out-of-points 900ms ease-in-out infinite alternate;
+}
+
+@keyframes out-of-points {
+    from {
+        color: #CCC;
+        filter: brightness(1);
+    }
+    to {
+        color: rgb(255, 190, 60);
+        filter: brightness(2);
+    }
+}
+
 .undo-action {
     width: 98%;
     aspect-ratio: 325 / 38 !important;
@@ -168,8 +220,8 @@
 
 
 .spiel-under {
-    --gp: calc(12 * var(--au));
-    margin: auto 0 var(--gp) 0; /* sits right above the hand */
+    --gp: calc(11 * var(--au));
+    margin: auto 0 calc(8 * var(--au)) 0; /* sits right above the points and the hand */
     width: 100%;
     height: max-content;
     display: flex;

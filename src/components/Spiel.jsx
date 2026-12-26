@@ -3,6 +3,7 @@ import "./Spiel.css"
 import Tile from './Tile.jsx';
 import { useGame } from '../context/GameContext.jsx'
 import { createTooltip, destroyTooltip } from '../tooltip'
+import Points from './Points'
 import bloodbar0 from "../assets/ui/bars/blood/0.png"
 import bloodbar1 from "../assets/ui/bars/blood/1.png"
 import bloodbar2 from "../assets/ui/bars/blood/2.png"
@@ -149,8 +150,9 @@ function Spiel(props) {
                     onMouseMove={(e) => createTooltip(e.clientX, e.clientY, "hello")}
                     onMouseLeave={destroyTooltip}
                 >Draw</button>
-                <button className="spiel-actions top-actions" onClick={game.endTurn}>End Turn ({game.turn.points})</button>
+                <button className={`spiel-actions top-actions ${game.turn.side === "blue" && game.turn.points === 0 ? 'out-of-points' : ''}`} onClick={game.endTurn}>End Turn ({game.turn.points})</button>
             </div>
+            <Points />
             <div className='spiel'>
                 
                 {

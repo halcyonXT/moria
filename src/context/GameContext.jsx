@@ -10,7 +10,7 @@ import {
     KARMA_MAX, KARMA_START, KARMA_COST, ATTACK_KARMA, KILL_KARMA, DOMINION_TURNS,
     clamp, createCard, getOtherSide, getMovement, getTargets, getControl, getTerritory, getTints, getTroopCount, getMarks,
     resolveAttack, regenerate, exhaust, tireFromMoving, rollSummon, canFitSummon, rollHollow, imbueCard, enchantCard,
-    getForecast, getShare, getStreak, isDominating, getWinner,
+    canHoldPower, getForecast, getGoal, getRound, getShare, getStreak, isDominating, getWinner,
 } from './rules';
 
 const GameContext = createContext(null);
@@ -105,10 +105,12 @@ export function GameProvider({ children }) {
     // this turn and the one before it, that's what the arrows and the log show
     const recent = useMemo(() => history.filter((event) => event.turn >= turn.number - 1), [history, turn.number]);
 
+    const goal = getGoal(getRound(turn.number));
     const dominion = {
         turns: DOMINION_TURNS,
-        blue: { share: getShare(territory, "blue"), streak: streaks.blue, isHolding: isDominating(territory, "blue") },
-        red: { share: getShare(territory, "red"), streak: streaks.red, isHolding: isDominating(territory, "red") },
+        goal,
+        blue: { share: getShare(territory, "blue"), streak: streaks.blue, isHolding: isDominating(territory, "blue", goal) },
+        red: { share: getShare(territory, "red"), streak: streaks.red, isHolding: isDominating(territory, "red", goal) },
     };
 
     /** remembers something that happened, turnNumber is only for things that happen as the next turn starts */
@@ -230,7 +232,7 @@ export function GameProvider({ children }) {
         }));
         setSelected(NOTHING_SELECTED);
 
-        const turnsPlayed = Math.ceil(number / 2);
+        const turnsPlayed = getRound(number);
         const streak = getStreak({ territory, side, streak: streaks[side], turnsPlayed });
         setStreaks(prev => ({ ...prev, [side]: streak }));
         const won = getWinner({ board, side, streak, turnsPlayed });
@@ -278,7 +280,7 @@ export function GameProvider({ children }) {
     const isOnBoard = (card) => !!card.index && board[card.index]?.id === card.id;
 
     const canConsume = (type, card) => (
-        isOnBoard(card) && canAfford("consume") && resources[turn.side].karma >= KARMA_COST[type]
+        isOnBoard(card) && card.side === turn.side && canAfford("consume") && resources[turn.side].karma >= KARMA_COST[type]
     );
 
     /** takes the card's soul or blood, pays for it and locks its tile */
@@ -347,7 +349,7 @@ export function GameProvider({ children }) {
 
     /** the card has to be on the board and yours, with some of the resource to spend */
     const canUpgrade = (action, type, card) => (
-        isOnBoard(card) && card.side === turn.side && canAfford(action) && resources[turn.side][type] > 0
+        isOnBoard(card) && card.side === turn.side && canHoldPower(card) && canAfford(action) && resources[turn.side][type] > 0
     );
 
     /** spends all of the resource on the card */
@@ -381,6 +383,7 @@ export function GameProvider({ children }) {
             attack(selected.index, index);
             setSelected(NOTHING_SELECTED);
         } else if (card) { // clicking the selected card again deselects it
+            if (card.side !== PLAYER) return; // enemy cards are only there to be attacked
             setSelected(card.id === selected.id ? NOTHING_SELECTED : card);
         } else if (boardAvailable[index]) {
             if (selected.summons) summon(selected.summons, index);
